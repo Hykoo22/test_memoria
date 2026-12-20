@@ -526,16 +526,17 @@
         const tamanoSopa = (nivel) => Math.min(14, 7 + nivel);       // 8x8, 9x9 ... hasta 14x14
         const numPalabras = (nivel) => Math.min(14, 4 + nivel);      // 5, 6 ... hasta 14
 
-        // true: las direcciones se van desbloqueando por nivel (L1: → ↓ … L7: las 8).
-        // false: las palabras pueden ir en las 8 direcciones (también al revés) desde el nivel 1.
-        const DIRECCIONES_PROGRESIVAS = true;
+        // Niveles 1 y 2: solo palabras horizontales (→) y verticales (↓).
+        // Desde este nivel: también diagonales y palabras al revés (las 8 direcciones).
+        const NIVEL_DIRECCIONES_COMPLETAS = 3;
 
         const duracionDelNivel = (nivel) => TIEMPO_BASE_MS + (nivel - 1) * INCREMENTO_POR_NIVEL_MS;
 
-        // Direcciones para COLOCAR palabras [filas, columnas], en orden de dificultad
-        const DIRECCIONES = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
+        // Direcciones para COLOCAR palabras [filas, columnas]
+        const DIRECCIONES_BASICAS = [[0, 1], [1, 0]];                                   // → ↓
+        const DIRECCIONES_TODAS = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
         const direccionesDelNivel = (nivel) =>
-            DIRECCIONES_PROGRESIVAS ? DIRECCIONES.slice(0, Math.min(8, nivel + 1)) : DIRECCIONES;
+            nivel >= NIVEL_DIRECCIONES_COMPLETAS ? DIRECCIONES_TODAS : DIRECCIONES_BASICAS;
 
         // Direcciones para SELECCIONAR, ordenadas por ángulo (0 = derecha, sentido horario)
         const DIR_ANGULO = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
@@ -708,20 +709,32 @@
             return copia;
         }
 
-        // Intenta colocar todas las palabras (de mayor a menor) en cualquier dirección permitida
+        // Reparte las direcciones de forma equilibrada: se baraja el conjunto y se va repitiendo,
+        // así ninguna dirección (p. ej. la horizontal) acapara las palabras
+        function repartirDirecciones(cantidad, dirs) {
+            const reparto = [];
+            while (reparto.length < cantidad) reparto.push(...barajar(dirs));
+            return barajar(reparto.slice(0, cantidad));
+        }
+
+        // Intenta colocar todas las palabras (de mayor a menor), cada una con su dirección asignada
         function colocarPalabras(listaPalabras, lado, dirs) {
             const ordenadas = [...listaPalabras].sort((a, b) => b.length - a.length);
 
             for (let intento = 0; intento < 40; intento++) {
                 const rejilla = Array.from({ length: lado }, () => Array(lado).fill(''));
+                const reparto = repartirDirecciones(ordenadas.length, dirs);
+                const colocadas = [];
                 let todas = true;
 
-                for (const palabra of ordenadas) {
+                for (let i = 0; i < ordenadas.length; i++) {
+                    const palabra = ordenadas[i];
                     const L = palabra.length;
                     let puesta = false;
 
                     for (let t = 0; t < 300 && !puesta; t++) {
-                        const [dr, dc] = dirs[aleatorio(dirs.length)];
+                        // Las primeras pruebas usan la dirección asignada; si no cabe, cualquier otra
+                        const [dr, dc] = t < 150 ? reparto[i] : dirs[aleatorio(dirs.length)];
                         const r0 = aleatorio(lado), c0 = aleatorio(lado);
                         const r1 = r0 + dr * (L - 1), c1 = c0 + dc * (L - 1);
                         if (r1 < 0 || r1 >= lado || c1 < 0 || c1 >= lado) continue;
@@ -735,11 +748,12 @@
                         if (!encaja || nuevas === 0) continue;   // nuevas === 0: quedaría escondida dentro de otra
 
                         for (let k = 0; k < L; k++) rejilla[r0 + dr * k][c0 + dc * k] = palabra[k];
+                        colocadas.push({ palabra, dr, dc });
                         puesta = true;
                     }
                     if (!puesta) { todas = false; break; }
                 }
-                if (todas) return rejilla;
+                if (todas) return { rejilla, colocadas };
             }
             return null;
         }
@@ -756,17 +770,18 @@
             const validas = tema.palabras.filter((p) => p.length <= lado);
             let elegidas = barajar(validas).slice(0, numPalabras(nivelDeJuego));
 
-            let rejilla = null;
-            while (elegidas.length >= 3 && !(rejilla = colocarPalabras(elegidas, lado, dirs))) {
+            let resultado = null;
+            while (elegidas.length >= 3 && !(resultado = colocarPalabras(elegidas, lado, dirs))) {
                 elegidas = elegidas.slice(0, -1);   // Si no cabe, se quita una palabra
             }
 
+            const { rejilla, colocadas } = resultado;
             for (let r = 0; r < lado; r++) {
                 for (let c = 0; c < lado; c++) {
                     if (!rejilla[r][c]) rejilla[r][c] = RELLENO[aleatorio(RELLENO.length)];
                 }
             }
-            return { lado, rejilla, tema: tema.nombre, palabras: elegidas.sort((a, b) => a.localeCompare(b, 'es')) };
+            return { lado, rejilla, colocadas, tema: tema.nombre, palabras: elegidas.sort((a, b) => a.localeCompare(b, 'es')) };
         }
 
         /* ===== 9. DIBUJO ===== */

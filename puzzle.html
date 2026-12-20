@@ -380,6 +380,7 @@
             justify-content: center;
             padding: 24px;
             text-align: center;
+            white-space: pre-line;
             font-size: clamp(1.1rem, 2.4vw, 1.8rem);
             font-weight: 600;
             color: #94A3B8;
@@ -432,6 +433,105 @@
 
         /* En horizontal, el área de juego no debe quedar pegada a la barra de tiempo */
         @media (orientation: landscape) { main { padding-top: 24px; } }
+
+        /* =====================================================
+           REDISEÑO: barra superior compacta en lugar del menú lateral
+           (la zona de juego pasa a ocupar casi toda la pantalla)
+           ===================================================== */
+        [hidden] { display: none !important; }
+
+        body { flex-direction: column; }
+
+        body > aside.barra-juego {
+            width: 100%;
+            height: auto;
+            flex: 0 0 auto;
+            flex-direction: row;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 12px;
+            padding: 22px 12px 6px;             /* los 16 px de arriba los ocupa la barra de tiempo */
+            overflow: visible;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .barra-juego .brand { margin: 0; gap: 8px; flex-shrink: 0; }
+        .barra-juego .brand svg { width: 28px; height: 28px; }
+        .barra-juego .brand h1 { font-size: 1.05rem; }
+        .barra-juego .menu-label { display: none; }
+
+        .barra-juego .panel-control {
+            flex: 1;
+            min-width: 0;
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .barra-juego .stat-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 0;
+            padding: 3px 10px;
+            border-radius: 10px;
+            line-height: 1.1;
+            box-shadow: none;
+        }
+
+        .barra-juego .stat-title { font-size: 0.6rem; letter-spacing: 1px; margin: 0; }
+        .barra-juego .stat-value { font-size: 1.15rem; }
+
+        .barra-juego .btn-comenzar,
+        .barra-juego .btn-modelo,
+        .barra-juego .btn-salir-fullscreen,
+        .barra-juego .sel-imagenes {
+            width: auto;
+            min-height: 44px;                   /* objetivo táctil cómodo */
+            margin: 0;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+
+        .barra-juego .btn-comenzar { padding: 0 16px; }
+        .barra-juego .btn-modelo { padding: 0 14px; }
+        .barra-juego .btn-salir-fullscreen { min-width: 44px; padding: 0 12px; font-size: 1.1rem; line-height: 1; }
+
+        .barra-juego .sel-imagenes {
+            padding: 0 8px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background-color: rgba(255, 255, 255, 0.06);
+            color: #FFFFFF;
+            font-weight: 600;
+            -webkit-user-select: auto;
+            user-select: auto;
+        }
+
+        .barra-juego .sel-imagenes option { color: #0F172A; }
+
+        .t-largo { display: none; }
+
+        @media (min-width: 1280px) {
+            .t-corto { display: none; }
+            .t-largo { display: inline; }
+        }
+
+        /* Con menos de 900 px de ancho el título sobra: los controles tienen que caber en una sola fila */
+        @media (max-width: 899px) {
+            .barra-juego .brand h1 { display: none; }
+            body > aside.barra-juego { gap: 6px; padding-left: 8px; padding-right: 8px; }
+            .barra-juego .panel-control { gap: 6px; }
+            .barra-juego .stat-card { padding: 3px 8px; }
+            .barra-juego .btn-comenzar { padding: 0 14px; }
+            .barra-juego .btn-modelo { padding: 0 12px; }
+            .barra-juego .sel-imagenes { padding: 0 4px; font-size: 0.9rem; }
+        }
+
+        /* Zona de juego: todo el espacio restante, con márgenes mínimos */
+        body > main { padding: 6px 8px 8px; }
     </style>
 </head>
 <body>
@@ -439,16 +539,14 @@
         <div id="barraRelleno" class="tiempo-barra-relleno"></div>
     </div>
 
-    <!-- BARRA LATERAL / MENÚ -->
-    <aside>
+    <!-- BARRA SUPERIOR COMPACTA (deja casi toda la pantalla para el juego) -->
+    <aside class="barra-juego">
         <div class="brand">
             <svg viewBox="0 0 24 24">
                 <path d="M20.5,11H19V7C19,5.89 18.1,5 17,5H13V3.5A2.5,2.5 0 0,0 10.5,1A2.5,2.5 0 0,0 8,3.5V5H4A2,2 0 0,0 2,7V10.8H3.5C5,10.8 6.2,12 6.2,13.5C6.2,15 5,16.2 3.5,16.2H2V20A2,2 0 0,0 4,22H7.8V20.5C7.8,19 9,17.8 10.5,17.8C12,17.8 13.2,19 13.2,20.5V22H17A2,2 0 0,0 19,20V16H20.5A2.5,2.5 0 0,0 23,13.5A2.5,2.5 0 0,0 20.5,11Z"/>
             </svg>
             <h1>Puzzle</h1>
         </div>
-
-        <span class="menu-label">Imágenes</span>
 
         <div class="panel-control">
             <button id="btn-comenzar" class="btn-comenzar">Comenzar</button>
@@ -463,30 +561,25 @@
                 <span id="label-piezas" class="stat-value">0/0</span>
             </div>
 
-            <div class="stat-card">
-                <span class="stat-title">PUNTUACIÓN</span>
+            <div class="stat-card" title="Puntuación">
+                <span class="stat-title">PUNTOS</span>
                 <span id="label-score" class="stat-value">0</span>
             </div>
 
-            <div class="stat-card">
-                <span class="stat-title">MÁXIMA HISTÓRICA</span>
+            <div class="stat-card" title="Máxima histórica">
+                <span class="stat-title">RÉCORD</span>
                 <span id="label-record" class="stat-value record">0</span>
             </div>
 
-            <div class="campo">
-                <span class="stat-title">TIPO DE IMAGEN</span>
-                <select id="sel-imagenes">
-                    <option value="mixta">Mezcla</option>
-                    <option value="paisajes">Paisajes</option>
-                    <option value="cuadros">Cuadros famosos</option>
-                </select>
-            </div>
+            <select id="sel-imagenes" class="sel-imagenes" aria-label="Tipo de imagen" title="Tipo de imagen">
+                <option value="mixta">🎲 Mezcla</option>
+                <option value="paisajes">🏞 Paisajes</option>
+                <option value="cuadros">🖼 Cuadros</option>
+            </select>
 
-            <button id="btn-modelo" class="btn-modelo">👁 Mantén para ver el modelo</button>
+            <button id="btn-modelo" class="btn-modelo" title="Mantén pulsado para ver la imagen completa">👁 <span class="t-corto">Modelo</span><span class="t-largo">Mantén para ver el modelo</span></button>
 
-            <button id="btn-salir-fullscreen" class="btn-salir-fullscreen" disabled>
-                Salir Pantalla Completa
-            </button>
+            <button id="btn-salir-fullscreen" class="btn-salir-fullscreen" disabled aria-label="Salir de pantalla completa" title="Salir de pantalla completa">⤡<span class="t-largo"> Salir pantalla completa</span></button>
         </div>
     </aside>
 
@@ -1105,7 +1198,7 @@
             nivel = 1;
             labelLevel.textContent = 1;
             actualizarPiezasUI();
-            mostrarMensaje('Pulsa «Comenzar» para empezar');
+            mostrarMensaje('Pulsa «Comenzar» para empezar.\nMantén pulsado «Modelo» para ver la imagen completa.');
             estadoBotonComenzar(true);
         }
 
@@ -1140,7 +1233,7 @@
 
         btnComenzar.addEventListener('click', comenzarJuego);
         btnSalirFS.addEventListener('click', salirPantallaCompleta);
-        mostrarMensaje('Pulsa «Comenzar» para empezar');
+        mostrarMensaje('Pulsa «Comenzar» para empezar.\nMantén pulsado «Modelo» para ver la imagen completa.');
     </script>
 </body>
 </html>
