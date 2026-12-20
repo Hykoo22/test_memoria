@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <link rel="manifest" href="manifest.json">
+    <script defer src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Mente En Forma">
+    <meta name="theme-color" content="#0F172A">
+    <title>Sopa de letras - Mente En Forma</title>
+
+    <style>
+        /* CSS RESET & VARIABLES */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        :root {
+            --primary-color: #3B82F6;
+            --sidebar-bg: #1E293B;
+            --main-bg: #0F172A;
+            --cell-bg: #1E293B;
+            --cell-hover: #334155;
+            --sidebar-text: #94A3B8;
+            --text-color: #F8FAFC;
+        }
+
+        body {
+            display: flex;
+            height: 100vh;
+            height: 100dvh; /* iPad/Safari: ignora las barras del navegador */
+            background-color: var(--main-bg);
+            color: var(--text-color);
+            overflow: hidden;
+        }
+
+        /* BOTÓN COMENZAR */
+        .btn-comenzar {
+            background-color: #28a745;
+            color: #ffffff;
+            border: none;
+            border-radius: 20px;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            transition: background-color 0.3s ease;
+        }
+
+        .btn-comenzar:hover {
+            background-color: #218838;
+        }
+
+        /* BOTÓN SALIR PANTALLA COMPLETA */
+        .btn-salir-fullscreen {
+            background-color: #DC2626;
+            color: #ffffff;
+            border: none;
+            border-radius: 20px;
+            padding: 10px 18px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 6px;
+            transition: background-color 0.3s ease, opacity 0.3s ease;
+        }
+
+        .btn-salir-fullscreen:hover:not(:disabled) {
+            background-color: #B91C1C;
+        }
+
+        .btn-salir-fullscreen:disabled {
+            background-color: #475569;
+            color: #94A3B8;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        /* BARRA SUPERIOR DE TIEMPO */
+        .tiempo-barra-contenedor {
+            width: 100%;
+            height: 15px;
+            background-color: #334155;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1000;
+        }
+
+        .tiempo-barra-relleno {
+            height: 100%;
+            width: 100%;
+            background-color: #4CAF50;
+            transition: width 0.1s linear, background-color 0.5s ease;
+        }
+
+        /* BARRA LATERAL (SIDEBAR) */
+        aside {
+            width: 230px;
+            background-color: var(--sidebar-bg);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 25px;
+            color: #FFFFFF;
+        }
+
+        .brand svg {
+            width: 40px;
+            height: 40px;
+            fill: var(--primary-color);
+        }
+
+        .brand h1 {
+            font-size: 1.3rem;
+            font-weight: 700;
+        }
+
+        .menu-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: var(--sidebar-text);
+            letter-spacing: 1px;
+            margin-bottom: 15px;
+        }
+
+        /* PANEL Y TARJETAS ESTADÍSTICAS DEL MENÚ */
+        .panel-control {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .stat-card {
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 10px 14px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+
+        .stat-card:hover {
+            border-color: var(--primary-color);
+            transform: translateY(-2px);
+        }
+
+        .stat-title {
+            display: block;
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: var(--sidebar-text);
+            letter-spacing: 1.5px;
+            margin-bottom: 2px;
+        }
+
+        .stat-value {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: #FFFFFF;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .stat-value.highlight {
+            color: #4ADE80;
+        }
+
+        .stat-value.record {
+            color: #FBBF24;
+        }
+
+        /* =====================================================
+           AJUSTES PARA iPAD (se aplican por encima de lo anterior)
+           ===================================================== */
+        html {
+            -webkit-text-size-adjust: 100%;
+            overscroll-behavior: none;          /* sin rebote ni "tirar para recargar" */
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;         /* sin zoom por doble toque */
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            /* Respeta el indicador de inicio y los bordes en modo app */
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        .tiempo-barra-contenedor {
+            height: 16px;
+            top: env(safe-area-inset-top, 0px);
+        }
+
+        aside { overflow-y: auto; }
+        .brand svg { flex-shrink: 0; }          /* el logo ya no se aplasta */
+
+        /* En horizontal el tablero/juego no debe quedar pegado a la barra de tiempo */
+        @media (orientation: landscape) { main { padding-top: 24px; } }
+
+        .btn-comenzar, .btn-salir-fullscreen {
+            min-height: 48px;                   /* objetivo táctil cómodo (Apple recomienda 44 pt) */
+            font-size: 1rem;
+        }
+
+        .stat-title { font-size: 0.75rem; }
+
+        /* En pantallas táctiles el :hover se queda "pegado": se anula y se refuerza :active */
+        @media (hover: none) {
+            .stat-card:hover { transform: none; border-color: rgba(255, 255, 255, 0.1); }
+            .btn-comenzar:hover { background-color: #28a745; }
+            .btn-salir-fullscreen:hover:not(:disabled) { background-color: #DC2626; }
+        }
+        .btn-comenzar:active:not(:disabled) { background-color: #1E7E34; }
+        .btn-salir-fullscreen:active:not(:disabled) { background-color: #B91C1C; }
+
+        /* iPad en vertical: el menú pasa a una franja superior y el juego usa todo el ancho */
+        @media (orientation: portrait) and (min-width: 700px) {
+            body { flex-direction: column; }
+
+            aside {
+                width: 100%;
+                height: auto;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 22px 24px 12px;
+                flex-shrink: 0;
+            }
+
+            .brand { margin-bottom: 0; }
+            .menu-label { display: none; }
+
+            .panel-control {
+                flex-direction: row;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 10px;
+            }
+
+            .stat-card { padding: 6px 16px; min-width: 104px; }
+            .stat-value { font-size: 1.4rem; }
+
+            .btn-comenzar, .btn-salir-fullscreen {
+                width: auto;
+                margin-top: 0;
+                padding: 12px 22px;
+            }
+        }
+
+        
+        /* =====================================================
+           SOPA DE LETRAS
+           ===================================================== */
+        main {
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            padding: 10px;
+            overflow: hidden;
+            background-color: var(--main-bg);
+            display: flex;
+            gap: 12px;
+        }
+
+        .zona-sopa {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            background-color: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        .sopa {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            display: grid;
+            grid-template-columns: repeat(var(--n, 8), 1fr);
+            grid-template-rows: repeat(var(--n, 8), 1fr);
+            gap: 2px;
+            touch-action: none;                 /* el dedo arrastra la selección, no hace scroll */
+            cursor: pointer;
+        }
+
+        .celda {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #1E293B;
+            color: #F1F5F9;
+            border-radius: 6px;
+            font-size: calc(var(--cs, 40px) * 0.5);
+            font-weight: 700;
+            line-height: 1;
+            pointer-events: none;               /* el tablero recibe todos los eventos */
+        }
+
+        .celda.sel {
+            background-color: #3B82F6;
+            color: #FFFFFF;
+            box-shadow: 0 0 0 2px #93C5FD inset;
+        }
+
+        .celda.hallada {
+            background-color: hsl(var(--h, 200), 70%, 38%);
+            color: #FFFFFF;
+            box-shadow: 0 0 0 2px hsl(var(--h, 200), 80%, 65%) inset;
+        }
+
+        .celda.fallo { animation: fallo 0.3s ease; }
+
+        @keyframes fallo {
+            0%, 100% { background-color: #1E293B; }
+            30%      { background-color: #B91C1C; }
+        }
+
+        .lista {
+            width: clamp(150px, 26%, 270px);
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            padding: 14px;
+            background-color: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        .lista-cabecera {
+            padding-bottom: 10px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .lista-etiqueta {
+            font-size: 0.72rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: #94A3B8;
+        }
+
+        .lista-tema {
+            font-size: clamp(1.1rem, 2.2vw, 1.5rem);
+            font-weight: 800;
+            color: #FBBF24;
+            margin-top: 2px;
+        }
+
+        .lista-contador {
+            font-family: 'Courier New', monospace;
+            font-weight: 700;
+            color: #4ADE80;
+            margin-top: 2px;
+        }
+
+        .lista-palabras {
+            list-style: none;
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .lista-palabras li {
+            padding: 7px 10px;
+            border-radius: 8px;
+            font-size: clamp(0.95rem, 1.9vw, 1.25rem);
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: #E2E8F0;
+            background-color: rgba(255, 255, 255, 0.05);
+            transition: opacity 0.2s ease, background-color 0.2s ease;
+        }
+
+        .lista-palabras li.tachada {
+            text-decoration: line-through;
+            text-decoration-thickness: 3px;
+            text-decoration-color: #4ADE80;
+            color: #64748B;
+            background-color: rgba(74, 222, 128, 0.08);
+        }
+
+        .mensaje {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+            font-size: clamp(1.1rem, 2.4vw, 1.8rem);
+            font-weight: 600;
+            color: #94A3B8;
+            pointer-events: none;
+        }
+
+        .mensaje[hidden] { display: none; }
+
+        @media (orientation: portrait) and (min-width: 700px) {
+            main { gap: 10px; }
+            .lista { width: clamp(150px, 25%, 230px); }
+        }
+
+        /* En horizontal, el área de juego no debe quedar pegada a la barra de tiempo */
+        @media (orientation: landscape) { main { padding-top: 24px; } }
+    </style>
+</head>
+<body>
+    <div class="tiempo-barra-contenedor">
+        <div id="barraRelleno" class="tiempo-barra-relleno"></div>
+    </div>
+
+    <!-- BARRA LATERAL / MENÚ -->
+    <aside>
+        <div class="brand">
+            <svg viewBox="0 0 24 24">
+                <path d="M3,3H21V21H3V3M5,5V19H19V5H5M7,7H9V9H7V7M11,7H13V9H11V7M15,7H17V9H15V7M7,11H9V13H7V11M11,11H13V13H11V11M15,11H17V13H15V11M7,15H9V17H7V15M11,15H13V17H11V15M15,15H17V17H15V15Z"/>
+            </svg>
+            <h1>Sopa de letras</h1>
+        </div>
+
+        <span class="menu-label">Busca las palabras</span>
+
+        <div class="panel-control">
+            <button id="btn-comenzar" class="btn-comenzar">Comenzar</button>
+
+            <div class="stat-card">
+                <span class="stat-title">NIVEL</span>
+                <span id="label-level" class="stat-value highlight">1</span>
+            </div>
+
+            <div class="stat-card">
+                <span class="stat-title">PALABRAS</span>
+                <span id="label-palabras" class="stat-value">0/0</span>
+            </div>
+
+            <div class="stat-card">
+                <span class="stat-title">PUNTUACIÓN</span>
+                <span id="label-score" class="stat-value">0</span>
+            </div>
+
+            <div class="stat-card">
+                <span class="stat-title">MÁXIMA HISTÓRICA</span>
+                <span id="label-record" class="stat-value record">0</span>
+            </div>
+
+            <button id="btn-salir-fullscreen" class="btn-salir-fullscreen" disabled>
+                Salir Pantalla Completa
+            </button>
+        </div>
+    </aside>
+
+    <!-- ÁREA DE JUEGO -->
+    <main>
+        <section id="zona-sopa" class="zona-sopa">
+            <div id="sopa" class="sopa"></div>
+            <div id="mensaje" class="mensaje"></div>
+        </section>
+
+        <section id="lista" class="lista">
+            <div class="lista-cabecera">
+                <div class="lista-etiqueta">Tema</div>
+                <div id="lista-tema" class="lista-tema">—</div>
+                <div id="lista-contador" class="lista-contador">0/0</div>
+            </div>
+            <ul id="lista-palabras" class="lista-palabras"></ul>
+        </section>
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        /* ===== 1. FIREBASE ===== */
+        const firebaseConfig = {
+            apiKey: "AIzaSyBIMivopA82_zR5ZG96tX6jxghv9uL9tmE",
+            authDomain: "puntuacionesminijuegos.firebaseapp.com",
+            projectId: "puntuacionesminijuegos",
+            storageBucket: "puntuacionesminijuegos.firebasestorage.app",
+            messagingSenderId: "81023769064",
+            appId: "1:81023769064:web:9194299f3d24581105ec5d"
+        };
+        const db = getFirestore(initializeApp(firebaseConfig));
+        const REF_RECORD = doc(db, "puntuaciones", "recordSopa");
+
+        /* ===== 2. CONFIGURACIÓN DEL JUEGO ===== */
+        const TIEMPO_BASE_MS = 90000;          // Duración del nivel 1
+        const INCREMENTO_POR_NIVEL_MS = 5000;  // +5 s por cada nivel superado
+        const INTERVALO_BARRA_MS = 50;
+        const PUNTOS_POR_PALABRA = 10;
+        const PAUSA_TRAS_NIVEL_MS = 1600;
+
+        // Tamaño de la sopa y nº de palabras según el nivel
+        const tamanoSopa = (nivel) => Math.min(14, 7 + nivel);       // 8x8, 9x9 ... hasta 14x14
+        const numPalabras = (nivel) => Math.min(14, 4 + nivel);      // 5, 6 ... hasta 14
+
+        // true: las direcciones se van desbloqueando por nivel (L1: → ↓ … L7: las 8).
+        // false: las palabras pueden ir en las 8 direcciones (también al revés) desde el nivel 1.
+        const DIRECCIONES_PROGRESIVAS = true;
+
+        const duracionDelNivel = (nivel) => TIEMPO_BASE_MS + (nivel - 1) * INCREMENTO_POR_NIVEL_MS;
+
+        // Direcciones para COLOCAR palabras [filas, columnas], en orden de dificultad
+        const DIRECCIONES = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
+        const direccionesDelNivel = (nivel) =>
+            DIRECCIONES_PROGRESIVAS ? DIRECCIONES.slice(0, Math.min(8, nivel + 1)) : DIRECCIONES;
+
+        // Direcciones para SELECCIONAR, ordenadas por ángulo (0 = derecha, sentido horario)
+        const DIR_ANGULO = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
+
+        // Letras de relleno (sin W). Ñ y K aparecen poco, pero aparecen, para que no delaten las palabras
+        const RELLENO = "AAAAAAAAAAAAEEEEEEEEEEEEOOOOOOOOIIIIIISSSSSSNNNNNNRRRRRLLLLLDDDDDTTTTTCCCCCUUUUUMMMMPPPBBGGHHYYQQFFVVJJZZXKÑ";
+
+        // Temas (sin tildes, con Ñ; ninguna palabra lleva W)
+        const TEMAS = {
+            "Animales": ["PERRO", "GATO", "CABALLO", "VACA", "OVEJA", "CERDO", "GALLINA", "PATO", "CONEJO", "RATON", "LEON", "TIGRE", "ELEFANTE", "JIRAFA", "CEBRA", "MONO", "OSO", "LOBO", "ZORRO", "DELFIN", "BALLENA", "TIBURON", "AGUILA", "BUHO", "SERPIENTE", "TORTUGA", "RANA", "CANGURO", "HORMIGA", "ABEJA", "MARIPOSA", "PINGUINO", "COCODRILO", "CIERVO", "JABALI", "ARDILLA", "MURCIELAGO", "ARAÑA"],
+            "Frutas y verduras": ["MANZANA", "PERA", "PLATANO", "NARANJA", "LIMON", "FRESA", "UVA", "SANDIA", "MELON", "CEREZA", "CIRUELA", "MELOCOTON", "ALBARICOQUE", "PIÑA", "MANGO", "PAPAYA", "COCO", "GRANADA", "HIGO", "ZANAHORIA", "TOMATE", "LECHUGA", "CEBOLLA", "AJO", "PIMIENTO", "PATATA", "CALABACIN", "BERENJENA", "ESPINACA", "PEPINO", "COLIFLOR", "BROCOLI", "GUISANTE", "JUDIA", "CALABAZA", "REMOLACHA", "APIO", "PUERRO", "CHAMPIÑON"],
+            "Países": ["ESPAÑA", "FRANCIA", "ITALIA", "PORTUGAL", "ALEMANIA", "MEXICO", "ARGENTINA", "CHILE", "PERU", "COLOMBIA", "BRASIL", "CUBA", "JAPON", "CHINA", "INDIA", "EGIPTO", "MARRUECOS", "GRECIA", "SUECIA", "NORUEGA", "FINLANDIA", "IRLANDA", "POLONIA", "RUSIA", "TURQUIA", "CANADA", "ECUADOR", "BOLIVIA", "URUGUAY", "PARAGUAY", "VENEZUELA", "AUSTRALIA", "SUIZA", "AUSTRIA", "BELGICA", "HOLANDA"],
+            "Cuerpo humano": ["CABEZA", "CARA", "OJO", "NARIZ", "BOCA", "OREJA", "CUELLO", "HOMBRO", "BRAZO", "CODO", "MUÑECA", "MANO", "DEDO", "PECHO", "ESPALDA", "CINTURA", "CADERA", "PIERNA", "RODILLA", "TOBILLO", "PIE", "UÑA", "CORAZON", "PULMON", "HIGADO", "ESTOMAGO", "CEREBRO", "HUESO", "MUSCULO", "PIEL", "DIENTE", "LENGUA", "CEJA", "PESTAÑA", "GARGANTA", "TALON"],
+            "Deportes": ["FUTBOL", "BALONCESTO", "TENIS", "NATACION", "CICLISMO", "ATLETISMO", "GOLF", "BOXEO", "JUDO", "KARATE", "ESQUI", "REMO", "VELA", "RUGBY", "BEISBOL", "VOLEIBOL", "BALONMANO", "HOCKEY", "PADEL", "SURF", "GIMNASIA", "ESGRIMA", "TRIATLON", "MARATON", "PATINAJE", "EQUITACION", "SENDERISMO", "ESCALADA", "BADMINTON", "HALTEROFILIA"],
+            "Profesiones": ["MEDICO", "ENFERMERO", "MAESTRO", "PROFESOR", "ABOGADO", "JUEZ", "ARQUITECTO", "INGENIERO", "ALBAÑIL", "CARPINTERO", "ELECTRICISTA", "FONTANERO", "PANADERO", "CARNICERO", "PESCADERO", "COCINERO", "CAMARERO", "BOMBERO", "POLICIA", "PILOTO", "CONDUCTOR", "MECANICO", "PINTOR", "ESCRITOR", "PERIODISTA", "ACTOR", "CANTANTE", "DENTISTA", "VETERINARIO", "GRANJERO", "PASTOR", "SASTRE", "JARDINERO", "ZAPATERO", "DISEÑADOR"],
+            "Naturaleza": ["MONTAÑA", "RIO", "LAGO", "MAR", "OCEANO", "BOSQUE", "SELVA", "DESIERTO", "VALLE", "COLINA", "CASCADA", "VOLCAN", "ISLA", "PLAYA", "CUEVA", "PRADO", "ARROYO", "NUBE", "LLUVIA", "TORMENTA", "VIENTO", "NIEVE", "ARBOL", "FLOR", "HOJA", "RAIZ", "PIEDRA", "ARENA", "ESTRELLA", "LUNA", "SOL", "TRUENO", "RELAMPAGO", "NIEBLA", "GLACIAR", "PANTANO"],
+            "La casa": ["SALON", "COCINA", "DORMITORIO", "BAÑO", "PASILLO", "TERRAZA", "BALCON", "GARAJE", "SOTANO", "BUHARDILLA", "VENTANA", "PUERTA", "TECHO", "SUELO", "PARED", "ESCALERA", "SOFA", "SILLA", "MESA", "CAMA", "ARMARIO", "ESTANTERIA", "LAMPARA", "ALFOMBRA", "CORTINA", "ESPEJO", "NEVERA", "HORNO", "FREGADERO", "LAVADORA", "ALMOHADA", "MANTA", "CUADRO", "COJIN"],
+            "Instrumentos musicales": ["GUITARRA", "PIANO", "VIOLIN", "FLAUTA", "TROMPETA", "TAMBOR", "ARPA", "CLARINETE", "SAXOFON", "OBOE", "TROMBON", "BATERIA", "ORGANO", "ACORDEON", "ARMONICA", "XILOFONO", "PANDERETA", "CASTAÑUELAS", "BANJO", "MANDOLINA", "LAUD", "GAITA", "TRIANGULO", "CONTRABAJO", "FAGOT", "BONGO", "MARACAS", "VIOLONCHELO"],
+            "Transportes": ["COCHE", "AUTOBUS", "TREN", "METRO", "TRANVIA", "AVION", "BARCO", "BICICLETA", "MOTO", "CAMION", "TAXI", "HELICOPTERO", "CANOA", "VELERO", "TELEFERICO", "PATINETE", "FURGONETA", "AMBULANCIA", "CRUCERO", "SUBMARINO", "GLOBO", "COHETE", "TRACTOR", "CARRETA", "LANCHA", "FERRY", "AUTOCAR"],
+            "Ropa y complementos": ["CAMISA", "PANTALON", "FALDA", "VESTIDO", "CHAQUETA", "ABRIGO", "JERSEY", "CALCETIN", "ZAPATO", "BOTA", "SANDALIA", "GORRO", "BUFANDA", "GUANTE", "CORBATA", "CINTURON", "PIJAMA", "BAÑADOR", "CAMISETA", "SUDADERA", "BLUSA", "TRAJE", "CHALECO", "GABARDINA", "ZAPATILLA", "MEDIA", "BOLSO", "GAFAS", "SOMBRERO", "PAÑUELO", "PANTUFLA"]
+        };
+
+        // Normaliza (mayúsculas, sin tildes, conserva Ñ) y descarta cualquier palabra con W
+        const normalizar = (w) => w.toUpperCase().replace(/Ñ/g, "#").normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "").replace(/#/g, "Ñ");
+        const BANCO = Object.entries(TEMAS).map(([nombre, lista]) => ({
+            nombre,
+            palabras: lista.map(normalizar).filter((p) => !p.includes("W"))
+        }));
+
+        /* ===== 3. REFERENCIAS DEL DOM ===== */
+        const $ = (id) => document.getElementById(id);
+        const barra = $('barraRelleno');
+        const btnComenzar = $('btn-comenzar');
+        const btnSalirFS = $('btn-salir-fullscreen');
+        const labelLevel = $('label-level');
+        const labelScore = $('label-score');
+        const labelRecord = $('label-record');
+        const labelPalabras = $('label-palabras');
+        const zonaSopa = $('zona-sopa');
+        const sopa = $('sopa');
+        const listaTema = $('lista-tema');
+        const listaPalabras = $('lista-palabras');
+        const listaContador = $('lista-contador');
+        const mensaje = $('mensaje');
+
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timerProgressBar: true
+        });
+
+        /* ===== 4. ESTADO ===== */
+        let temporizador = null;
+        let finNivelMs = 0;
+        let duracionNivelMs = TIEMPO_BASE_MS;
+        let nivel = 1;
+        let puntuacion = 0;
+        let recordLocal = 0;
+        let partidaId = 0;
+        let jugando = false;
+        let n = 8;                  // Lado de la sopa
+        let celdas = [];            // Elementos del DOM, por filas
+        let palabras = [];          // [{ texto, hallada, li }]
+        let encontradas = 0;
+        let temaAnterior = "";
+        let seleccion = null;       // { inicio: {r,c}, id, rect, cs, linea: [{r,c}] }
+
+        /* ===== 5. PANTALLA COMPLETA ===== */
+        const estaEnPantallaCompleta = () =>
+            !!(document.fullscreenElement || document.webkitFullscreenElement);
+
+        function solicitarPantallaCompleta() {
+            if (estaEnPantallaCompleta()) return;
+            const el = document.documentElement;
+            (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
+        }
+
+        function salirPantallaCompleta() {
+            if (!estaEnPantallaCompleta()) return;
+            (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+        }
+
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => {
+            document.addEventListener(ev, () => { btnSalirFS.disabled = !estaEnPantallaCompleta(); });
+        });
+
+        // En la app instalada (pantalla de inicio del iPad) ya va a pantalla completa: el botón sobra
+        if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) btnSalirFS.hidden = true;
+
+        /* ===== 6. RÉCORD (FIREBASE) ===== */
+        async function cargarRecordHistorico() {
+            try {
+                const snap = await getDoc(REF_RECORD);
+                if (snap.exists()) {
+                    recordLocal = snap.data().puntuacion || 0;
+                    labelRecord.textContent = recordLocal;
+                }
+            } catch (error) {
+                console.error("Error al cargar el récord de Firebase:", error);
+            }
+        }
+
+        async function guardarPuntuacion(nueva) {
+            if (nueva <= recordLocal) return;
+            try {
+                const snap = await getDoc(REF_RECORD);
+                const actual = snap.exists() ? (snap.data().puntuacion || 0) : 0;
+                if (nueva > actual) {
+                    await setDoc(REF_RECORD, { puntuacion: nueva });
+                    recordLocal = nueva;
+                } else {
+                    recordLocal = actual;
+                }
+                labelRecord.textContent = recordLocal;
+            } catch (error) {
+                console.error("Error al guardar en Firebase:", error);
+            }
+        }
+
+        cargarRecordHistorico();
+
+        /* ===== 7. BARRA DE TIEMPO =====
+           Cada sopa completada: la barra se reinicia, dura 5 s más que la anterior
+           y se consume SIEMPRE a la misma velocidad (1 s por segundo real). */
+        function pintarBarra(restanteMs) {
+            const pct = Math.max(0, Math.min(100, (restanteMs / duracionNivelMs) * 100));
+            barra.style.width = pct + '%';
+            barra.style.backgroundColor = pct < 25 ? '#f44336' : '#4CAF50';
+        }
+
+        function detenerBarraTiempo() {
+            if (temporizador) clearInterval(temporizador);
+            temporizador = null;
+        }
+
+        function iniciarBarraTiempo(nivelDeJuego) {
+            detenerBarraTiempo();
+            duracionNivelMs = duracionDelNivel(nivelDeJuego);
+            finNivelMs = performance.now() + duracionNivelMs;
+            pintarBarra(duracionNivelMs);
+
+            temporizador = setInterval(() => {
+                const restante = finNivelMs - performance.now();
+                if (restante <= 0) {
+                    detenerBarraTiempo();
+                    pintarBarra(0);
+                    terminarPartida();
+                    return;
+                }
+                pintarBarra(restante);
+            }, INTERVALO_BARRA_MS);
+        }
+
+        function mostrarBarraReiniciada(nivelDeJuego) {
+            duracionNivelMs = duracionDelNivel(nivelDeJuego);
+            pintarBarra(duracionNivelMs);
+        }
+
+        /* ===== 8. GENERACIÓN DE LA SOPA ===== */
+        const aleatorio = (max) => Math.floor(Math.random() * max);
+
+        function barajar(lista) {
+            const copia = [...lista];
+            for (let i = copia.length - 1; i > 0; i--) {
+                const j = aleatorio(i + 1);
+                [copia[i], copia[j]] = [copia[j], copia[i]];
+            }
+            return copia;
+        }
+
+        // Intenta colocar todas las palabras (de mayor a menor) en cualquier dirección permitida
+        function colocarPalabras(listaPalabras, lado, dirs) {
+            const ordenadas = [...listaPalabras].sort((a, b) => b.length - a.length);
+
+            for (let intento = 0; intento < 40; intento++) {
+                const rejilla = Array.from({ length: lado }, () => Array(lado).fill(''));
+                let todas = true;
+
+                for (const palabra of ordenadas) {
+                    const L = palabra.length;
+                    let puesta = false;
+
+                    for (let t = 0; t < 300 && !puesta; t++) {
+                        const [dr, dc] = dirs[aleatorio(dirs.length)];
+                        const r0 = aleatorio(lado), c0 = aleatorio(lado);
+                        const r1 = r0 + dr * (L - 1), c1 = c0 + dc * (L - 1);
+                        if (r1 < 0 || r1 >= lado || c1 < 0 || c1 >= lado) continue;
+
+                        let encaja = true, nuevas = 0;
+                        for (let k = 0; k < L; k++) {
+                            const actual = rejilla[r0 + dr * k][c0 + dc * k];
+                            if (actual === '') nuevas++;
+                            else if (actual !== palabra[k]) { encaja = false; break; }
+                        }
+                        if (!encaja || nuevas === 0) continue;   // nuevas === 0: quedaría escondida dentro de otra
+
+                        for (let k = 0; k < L; k++) rejilla[r0 + dr * k][c0 + dc * k] = palabra[k];
+                        puesta = true;
+                    }
+                    if (!puesta) { todas = false; break; }
+                }
+                if (todas) return rejilla;
+            }
+            return null;
+        }
+
+        function generarSopa(nivelDeJuego) {
+            const lado = tamanoSopa(nivelDeJuego);
+            const dirs = direccionesDelNivel(nivelDeJuego);
+
+            // Tema distinto al del nivel anterior
+            const candidatos = BANCO.filter((t) => t.nombre !== temaAnterior);
+            const tema = candidatos[aleatorio(candidatos.length)];
+            temaAnterior = tema.nombre;
+
+            const validas = tema.palabras.filter((p) => p.length <= lado);
+            let elegidas = barajar(validas).slice(0, numPalabras(nivelDeJuego));
+
+            let rejilla = null;
+            while (elegidas.length >= 3 && !(rejilla = colocarPalabras(elegidas, lado, dirs))) {
+                elegidas = elegidas.slice(0, -1);   // Si no cabe, se quita una palabra
+            }
+
+            for (let r = 0; r < lado; r++) {
+                for (let c = 0; c < lado; c++) {
+                    if (!rejilla[r][c]) rejilla[r][c] = RELLENO[aleatorio(RELLENO.length)];
+                }
+            }
+            return { lado, rejilla, tema: tema.nombre, palabras: elegidas.sort((a, b) => a.localeCompare(b, 'es')) };
+        }
+
+        /* ===== 9. DIBUJO ===== */
+        function ajustarTamano() {
+            const W = zonaSopa.clientWidth, H = zonaSopa.clientHeight;
+            if (!W || !H || !celdas.length) return;
+            const cs = Math.max(20, Math.floor(Math.min(W, H) / n));
+            sopa.style.setProperty('--cs', cs + 'px');
+            sopa.style.width = sopa.style.height = (cs * n) + 'px';
+        }
+
+        let ajustePendiente = false;
+        new ResizeObserver(() => {
+            if (ajustePendiente) return;
+            ajustePendiente = true;
+            requestAnimationFrame(() => { ajustePendiente = false; ajustarTamano(); });
+        }).observe(zonaSopa);
+
+        function dibujarSopa(datos) {
+            n = datos.lado;
+            sopa.innerHTML = '';
+            sopa.style.setProperty('--n', n);
+            celdas = [];
+
+            for (let r = 0; r < n; r++) {
+                const fila = [];
+                for (let c = 0; c < n; c++) {
+                    const el = document.createElement('div');
+                    el.className = 'celda';
+                    el.textContent = datos.rejilla[r][c];
+                    sopa.appendChild(el);
+                    fila.push(el);
+                }
+                celdas.push(fila);
+            }
+
+            listaTema.textContent = datos.tema;
+            listaPalabras.innerHTML = '';
+            palabras = datos.palabras.map((texto) => {
+                const li = document.createElement('li');
+                li.textContent = texto;
+                listaPalabras.appendChild(li);
+                return { texto, hallada: false, li };
+            });
+
+            encontradas = 0;
+            actualizarContador();
+            ajustarTamano();
+        }
+
+        function actualizarContador() {
+            const texto = `${encontradas}/${palabras.length}`;
+            labelPalabras.textContent = palabras.length ? texto : '0/0';
+            listaContador.textContent = texto;
+        }
+
+        function limpiarSopa() {
+            sopa.innerHTML = '';
+            celdas = [];
+            palabras = [];
+            listaPalabras.innerHTML = '';
+            listaTema.textContent = '—';
+            encontradas = 0;
+            actualizarContador();
+        }
+
+        function mostrarMensaje(texto) {
+            mensaje.textContent = texto || '';
+            mensaje.hidden = !texto;
+        }
+
+        /* ===== 10. SELECCIÓN CON EL DEDO / LÁPIZ / RATÓN ===== */
+        const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
+
+        function celdaBajoPuntero(e, rect, cs) {
+            return {
+                r: limitar(Math.floor((e.clientY - rect.top) / cs), 0, n - 1),
+                c: limitar(Math.floor((e.clientX - rect.left) / cs), 0, n - 1)
+            };
+        }
+
+        // Línea recta (horizontal, vertical o diagonal) desde la celda inicial hacia el puntero
+        function calcularLinea(e) {
+            const { inicio, rect, cs } = seleccion;
+            const vx = (e.clientX - rect.left) / cs - (inicio.c + 0.5);
+            const vy = (e.clientY - rect.top) / cs - (inicio.r + 0.5);
+            if (Math.hypot(vx, vy) < 0.45) return [inicio];
+
+            const k = ((Math.round(Math.atan2(vy, vx) / (Math.PI / 4)) % 8) + 8) % 8;
+            const [dr, dc] = DIR_ANGULO[k];
+
+            let pasos = Math.round((vx * dc + vy * dr) / (dc * dc + dr * dr));
+            let maximo = Infinity;
+            if (dr > 0) maximo = Math.min(maximo, n - 1 - inicio.r); else if (dr < 0) maximo = Math.min(maximo, inicio.r);
+            if (dc > 0) maximo = Math.min(maximo, n - 1 - inicio.c); else if (dc < 0) maximo = Math.min(maximo, inicio.c);
+            pasos = limitar(pasos, 0, maximo);
+
+            return Array.from({ length: pasos + 1 }, (_, i) => ({ r: inicio.r + dr * i, c: inicio.c + dc * i }));
+        }
+
+        function pintarSeleccion(linea) {
+            if (seleccion.linea) seleccion.linea.forEach(({ r, c }) => celdas[r][c].classList.remove('sel'));
+            linea.forEach(({ r, c }) => celdas[r][c].classList.add('sel'));
+            seleccion.linea = linea;
+        }
+
+        function iniciarSeleccion(e) {
+            if (!jugando || seleccion) return;
+            e.preventDefault();
+            sopa.setPointerCapture(e.pointerId);
+            const rect = sopa.getBoundingClientRect();
+            const cs = rect.width / n;
+            seleccion = { id: e.pointerId, rect, cs, inicio: celdaBajoPuntero(e, rect, cs), linea: null };
+            pintarSeleccion([seleccion.inicio]);
+        }
+
+        function moverSeleccion(e) {
+            if (!seleccion || e.pointerId !== seleccion.id) return;
+            pintarSeleccion(calcularLinea(e));
+        }
+
+        function terminarSeleccion(e) {
+            if (!seleccion || e.pointerId !== seleccion.id) return;
+            const linea = seleccion.linea || [];
+            linea.forEach(({ r, c }) => celdas[r][c].classList.remove('sel'));
+            seleccion = null;
+            if (e.type === 'pointercancel' || linea.length < 2) return;
+
+            const texto = linea.map(({ r, c }) => celdas[r][c].textContent).join('');
+            const inverso = [...texto].reverse().join('');
+            const acierto = palabras.find((p) => !p.hallada && (p.texto === texto || p.texto === inverso));
+
+            if (acierto) marcarPalabra(acierto, linea);
+            else {
+                linea.forEach(({ r, c }) => {
+                    const el = celdas[r][c];
+                    el.classList.remove('fallo');
+                    void el.offsetWidth;                 // Reinicia la animación
+                    el.classList.add('fallo');
+                });
+            }
+        }
+
+        function marcarPalabra(palabra, linea) {
+            palabra.hallada = true;
+            palabra.li.classList.add('tachada');
+            const matiz = (encontradas * 47 + 200) % 360;
+            linea.forEach(({ r, c }) => {
+                const el = celdas[r][c];
+                el.classList.add('hallada');
+                el.style.setProperty('--h', matiz);
+            });
+
+            encontradas++;
+            puntuacion += PUNTOS_POR_PALABRA;
+            labelScore.textContent = puntuacion;
+            actualizarContador();
+
+            if (encontradas === palabras.length) nivelCompletado();
+        }
+
+        sopa.addEventListener('pointerdown', iniciarSeleccion);
+        sopa.addEventListener('pointermove', moverSeleccion);
+        sopa.addEventListener('pointerup', terminarSeleccion);
+        sopa.addEventListener('pointercancel', terminarSeleccion);
+        sopa.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        /* ===== 11. CICLO DE PARTIDA ===== */
+        function estadoBotonComenzar(habilitado) {
+            btnComenzar.disabled = !habilitado;
+            btnComenzar.style.backgroundColor = habilitado ? '#28a745' : '#808080';
+            btnComenzar.style.cursor = habilitado ? 'pointer' : 'not-allowed';
+        }
+
+        function iniciarNivel() {
+            mostrarMensaje('');
+            dibujarSopa(generarSopa(nivel));
+            jugando = true;
+            iniciarBarraTiempo(nivel);
+        }
+
+        function nivelCompletado() {
+            jugando = false;
+            const id = partidaId;
+            const bono = Math.floor(Math.max(0, finNivelMs - performance.now()) / 2000);
+            detenerBarraTiempo();
+
+            puntuacion += bono;
+            labelScore.textContent = puntuacion;
+            nivel++;
+            labelLevel.textContent = nivel;
+            mostrarBarraReiniciada(nivel);          // Barra llena y 5 s más para la siguiente sopa
+
+            Toast.fire({ icon: 'success', title: `¡Sopa completada! +${bono} pts por tiempo`, timer: 1500 });
+
+            setTimeout(() => {
+                if (id !== partidaId) return;
+                iniciarNivel();
+            }, PAUSA_TRAS_NIVEL_MS);
+        }
+
+        function comenzarJuego() {
+            solicitarPantallaCompleta();
+            estadoBotonComenzar(false);
+            partidaId++;
+            nivel = 1;
+            puntuacion = 0;
+            temaAnterior = "";
+            labelLevel.textContent = 1;
+            labelScore.textContent = '0';
+            iniciarNivel();
+        }
+
+        function reiniciarJuego() {
+            partidaId++;
+            detenerBarraTiempo();
+            jugando = false;
+            seleccion = null;
+            limpiarSopa();
+            nivel = 1;
+            labelLevel.textContent = 1;
+            mostrarMensaje('Pulsa «Comenzar» para empezar');
+            estadoBotonComenzar(true);
+        }
+
+        function terminarPartida() {
+            detenerBarraTiempo();
+            const final = puntuacion;
+            const total = palabras.length;
+            const faltan = palabras.filter((p) => !p.hallada).map((p) => p.texto);
+            guardarPuntuacion(final);
+            reiniciarJuego();
+
+            Swal.fire({
+                title: '¡Tiempo Agotado!',
+                html: `<p>Has encontrado ${total - faltan.length} de ${total} palabras.</p>
+                       <p style="margin-top:10px">Te faltaban: <strong>${faltan.join(', ')}</strong></p>
+                       <p style="margin-top:10px">Puntuación final: <strong>${final}</strong></p>`,
+                icon: 'warning',
+                confirmButtonText: 'Aceptar'
+            });
+        }
+
+        btnComenzar.addEventListener('click', comenzarJuego);
+        btnSalirFS.addEventListener('click', salirPantallaCompleta);
+        mostrarMensaje('Pulsa «Comenzar» para empezar');
+    </script>
+</body>
+</html>

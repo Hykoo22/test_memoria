@@ -326,8 +326,11 @@
             -webkit-user-drag: none;
             background-image: var(--img);
             background-repeat: no-repeat;
-            background-size: calc(var(--cols) * 100%) calc(var(--rows) * 100%);
-            background-position: calc(var(--c) / (var(--cols) - 1) * 100%) calc(var(--r) / (var(--rows) - 1) * 100%);
+            /* La imagen se recorta centrada (--kx / --ky >= 1) para llenar el tablero sin deformarse */
+            background-size: calc(var(--cols) * var(--kx, 1) * 100%) calc(var(--rows) * var(--ky, 1) * 100%);
+            background-position:
+                calc(var(--ps) * -1 * ((var(--kx, 1) - 1) * var(--cols) / 2 + var(--c)))
+                calc(var(--ps) * -1 * ((var(--ky, 1) - 1) * var(--rows) / 2 + var(--r)));
             box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55), 0 6px 14px rgba(0, 0, 0, 0.45);
             border-radius: 4px;
         }
@@ -357,7 +360,9 @@
             position: absolute;
             z-index: 5000;
             background-image: var(--img);
-            background-size: 100% 100%;
+            background-size: calc(var(--kx, 1) * 100%) calc(var(--ky, 1) * 100%);
+            background-position: center;
+            background-repeat: no-repeat;
             border-radius: 2px;
             opacity: 0;
             pointer-events: none;
@@ -424,6 +429,9 @@
             .campo { min-width: 190px; }
             .btn-modelo { width: auto; }
         }
+
+        /* En horizontal, el área de juego no debe quedar pegada a la barra de tiempo */
+        @media (orientation: landscape) { main { padding-top: 24px; } }
     </style>
 </head>
 <body>
@@ -469,8 +477,8 @@
                 <span class="stat-title">TIPO DE IMAGEN</span>
                 <select id="sel-imagenes">
                     <option value="mixta">Mezcla</option>
-                    <option value="fotos">Fotos de internet</option>
-                    <option value="generadas">Generadas</option>
+                    <option value="paisajes">Paisajes</option>
+                    <option value="cuadros">Cuadros famosos</option>
                 </select>
             </div>
 
@@ -513,7 +521,7 @@
         const INTERVALO_BARRA_MS = 50;
         const PUNTOS_POR_PIEZA = 10;
         const TOLERANCIA = 0.35;               // Distancia (en piezas) a la que una pieza "encaja"
-        const PAUSA_TRAS_NIVEL_MS = 1800;      // Se ve el puzzle completo antes del siguiente
+        const PAUSA_TRAS_NIVEL_MS = 2600;      // Se ve el puzzle completo (y su título) antes del siguiente
         const TIMEOUT_FOTO_MS = 8000;
 
         // [columnas, filas] de cada nivel. A partir del último se repite el tamaño.
@@ -560,7 +568,6 @@
         let disp = null;            // Disposición actual (tamaño de pieza, tablero y bandeja)
         let zTop = 10;
         let arrastre = null;
-        let urlBlob = null;
 
         /* ===== 5. PANTALLA COMPLETA ===== */
         const estaEnPantallaCompleta = () =>
@@ -653,186 +660,148 @@
             pintarBarra(duracionNivelMs);
         }
 
-        /* ===== 8. IMÁGENES: FOTOS DE INTERNET O GENERADAS ===== */
-        function crearGenerador(semilla) {
-            let a = semilla >>> 0;
-            return () => {
-                a = (a + 0x6D2B79F5) | 0;
-                let t = Math.imul(a ^ (a >>> 15), 1 | a);
-                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-            };
-        }
+        /* ===== 8. IMÁGENES REALES: CUADROS FAMOSOS Y PAISAJES (Wikimedia Commons) ===== */
+        const API_COMMONS = 'https://commons.wikimedia.org/w/api.php';
+        const ANCHO_IMAGEN = 1280;               // Ancho estándar de miniatura en Commons
+        const TIMEOUT_IMAGEN_MS = 12000;
+        const TIMEOUT_API_MS = 8000;
 
-        function genPaisaje(ctx, W, H, r) {
-            const h = r() * 360;
-            const cielo = ctx.createLinearGradient(0, 0, 0, H);
-            cielo.addColorStop(0, `hsl(${h},70%,22%)`);
-            cielo.addColorStop(0.6, `hsl(${(h + 40) % 360},80%,58%)`);
-            cielo.addColorStop(1, `hsl(${(h + 60) % 360},90%,76%)`);
-            ctx.fillStyle = cielo;
-            ctx.fillRect(0, 0, W, H);
+        // Cuadros de dominio público: [archivo en Commons, título — autor]
+        const CUADROS = [
+            ["Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg", "La Gioconda — Leonardo da Vinci"],
+            ["Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg", "La noche estrellada — Van Gogh"],
+            ["Tsunami_by_hokusai_19th_century.jpg", "La gran ola de Kanagawa — Hokusai"],
+            ["Meisje_met_de_parel.jpg", "La joven de la perla — Vermeer"],
+            ["Las_Meninas,_by_Diego_Velázquez,_from_Google_Art_Project.jpg", "Las Meninas — Velázquez"],
+            ["Claude_Monet,_Impression,_soleil_levant,_1872.jpg", "Impresión, sol naciente — Monet"],
+            ["Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg", "El nacimiento de Venus — Botticelli"],
+            ["Vincent_van_Gogh_-_Sunflowers_-_VGM_F458.jpg", "Los girasoles — Van Gogh"],
+            ["The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg", "El beso — Klimt"],
+            ["Georges_Seurat_-_A_Sunday_on_La_Grande_Jatte_--_1884_-_Google_Art_Project.jpg", "Un domingo en la Grande Jatte — Seurat"],
+            ["Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpg", "El caminante sobre el mar de nubes — Friedrich"],
+            ["Vincent_van_Gogh_-_Cafe_Terrace_at_Night_(Yorck).jpg", "Terraza de café por la noche — Van Gogh"],
+            ["Claude_Monet_-_Water_Lilies_-_1906,_Ryerson.jpg", "Nenúfares — Monet"],
+            ["El_Tres_de_Mayo,_by_Francisco_de_Goya,_from_Prado_thin_black_margin.jpg", "Los fusilamientos del 3 de mayo — Goya"],
+            ["The_Scream.jpg", "El grito — Munch"],
+            ["Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_(Vienna)_-_Google_Art_Project_-_edited.jpg", "La torre de Babel — Bruegel"],
+            ["Leonardo_da_Vinci_(1452-1519)_-_The_Last_Supper_(1495-1498).jpg", "La última cena — Leonardo da Vinci"],
+            ["Michelangelo_-_Creation_of_Adam_(cropped).jpg", "La creación de Adán — Miguel Ángel"],
+            ["Van_Eyck_-_Arnolfini_Portrait.jpg", "El matrimonio Arnolfini — Van Eyck"],
+            ["The_Night_Watch_-_HD.jpg", "La ronda de noche — Rembrandt"],
+            ["Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg", "La lechera — Vermeer"],
+            ["Edouard_Manet_-_Luncheon_on_the_Grass_-_Google_Art_Project.jpg", "El almuerzo sobre la hierba — Manet"],
+            ["Pierre-Auguste_Renoir,_Luncheon_of_the_Boating_Party,_1881.jpg", "El almuerzo de los remeros — Renoir"],
+            ["Red_Fuji_southern_wind_clear_morning.jpg", "Fuji rojo — Hokusai"],
+            ["El_jardín_de_las_Delicias,_de_El_Bosco.jpg", "El jardín de las delicias — El Bosco"],
+            ["The_Fighting_Temeraire,_JMW_Turner,_National_Gallery.jpg", "El Temerario — Turner"],
+            ["Vincent_van_Gogh_-_De_slaapkamer_-_Google_Art_Project.jpg", "La habitación en Arlés — Van Gogh"]
+        ];
 
-            const lado = Math.max(2, W / 350);
-            for (let i = 0; i < 90; i++) {
-                ctx.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.7})`;
-                ctx.fillRect(r() * W, r() * H * 0.45, lado, lado);
-            }
+        // Categorías de "Imágenes destacadas" de Commons (fotos de máxima calidad)
+        const CATEGORIAS_PAISAJE = [
+            "Featured pictures of landscapes", "Featured pictures of mountains",
+            "Featured pictures of lakes", "Featured pictures of forests"
+        ];
 
-            const sx = W * (0.2 + r() * 0.6), sy = H * (0.3 + r() * 0.15), sr = H * (0.07 + r() * 0.06);
-            const brillo = ctx.createRadialGradient(sx, sy, sr * 0.3, sx, sy, sr * 4);
-            brillo.addColorStop(0, 'rgba(255,240,200,0.95)');
-            brillo.addColorStop(1, 'rgba(255,240,200,0)');
-            ctx.fillStyle = brillo;
-            ctx.fillRect(0, 0, W, H);
-            ctx.fillStyle = '#FFF4D6';
-            ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+        const usadas = new Set();       // Para no repetir imagen en la sesión
+        const fallidas = new Set();     // Archivos que no se pudieron cargar
+        let precargada = null;          // Promesa con la imagen del siguiente nivel
+        let tituloActual = '';
 
-            for (let k = 0; k < 4; k++) {
-                const base = H * (0.55 + k * 0.1), amp = H * (0.2 - k * 0.03);
-                const f1 = 2 + r() * 3, f2 = 5 + r() * 5, p1 = r() * 6.28, p2 = r() * 6.28;
-                ctx.beginPath();
-                ctx.moveTo(0, H);
-                for (let x = 0; x <= W; x += 4) {
-                    const y = base - amp * (0.55 + 0.3 * Math.sin((x / W) * f1 * Math.PI + p1) + 0.15 * Math.sin((x / W) * f2 * Math.PI + p2));
-                    ctx.lineTo(x, y);
-                }
-                ctx.lineTo(W, H);
-                ctx.closePath();
-                ctx.fillStyle = `hsl(${(h + 200 + k * 12) % 360},${38 - k * 4}%,${32 - k * 7}%)`;
-                ctx.fill();
-            }
-        }
+        const aleatorio = (max) => Math.floor(Math.random() * max);
 
-        function genFormas(ctx, W, H, r) {
-            const h = r() * 360;
-            const fondo = ctx.createLinearGradient(0, 0, W, H);
-            fondo.addColorStop(0, `hsl(${h},60%,20%)`);
-            fondo.addColorStop(1, `hsl(${(h + 70) % 360},70%,45%)`);
-            ctx.fillStyle = fondo;
-            ctx.fillRect(0, 0, W, H);
-
-            const lado = Math.min(W, H);
-            for (let i = 0; i < 55; i++) {
-                const x = r() * W, y = r() * H, t = lado * (0.04 + r() * 0.16);
-                ctx.globalAlpha = 0.35 + r() * 0.5;
-                ctx.fillStyle = `hsl(${(h + r() * 200) % 360},${60 + r() * 30}%,${40 + r() * 35}%)`;
-                ctx.save();
-                ctx.translate(x, y);
-                ctx.rotate(r() * Math.PI);
-                ctx.beginPath();
-                const tipo = Math.floor(r() * 3);
-                if (tipo === 0) ctx.arc(0, 0, t, 0, Math.PI * 2);
-                else if (tipo === 1) ctx.rect(-t, -t * 0.7, t * 2, t * 1.4);
-                else { ctx.moveTo(0, -t); ctx.lineTo(t, t); ctx.lineTo(-t, t); ctx.closePath(); }
-                ctx.fill();
-                ctx.restore();
-            }
-            ctx.globalAlpha = 1;
-        }
-
-        function genMandala(ctx, W, H, r) {
-            ctx.fillStyle = `hsl(${r() * 360},45%,9%)`;
-            ctx.fillRect(0, 0, W, H);
-            ctx.save();
-            ctx.translate(W / 2, H / 2);
-            const R = Math.min(W, H) * 0.49, h0 = r() * 360, anillos = 7 + Math.floor(r() * 4);
-            ctx.lineWidth = Math.max(1, R / 170);
-            for (let a = anillos; a > 0; a--) {
-                const rad = R * a / anillos, n = 6 + Math.floor(r() * 10) * 2, ancho = rad * (0.22 + r() * 0.25);
-                ctx.fillStyle = `hsla(${(h0 + a * 28) % 360},80%,${32 + a * 4}%,0.78)`;
-                ctx.strokeStyle = `hsla(${(h0 + a * 28 + 180) % 360},90%,80%,0.6)`;
-                for (let i = 0; i < n; i++) {
-                    ctx.save();
-                    ctx.rotate((i * 2 * Math.PI) / n + a * 0.1);
-                    ctx.beginPath();
-                    ctx.ellipse(0, -rad * 0.6, ancho, rad * 0.4, 0, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.stroke();
-                    ctx.restore();
-                }
-            }
-            ctx.restore();
-        }
-
-        function genCiudad(ctx, W, H, r) {
-            const h = 200 + r() * 80;
-            const cielo = ctx.createLinearGradient(0, 0, 0, H);
-            cielo.addColorStop(0, `hsl(${h},60%,10%)`);
-            cielo.addColorStop(1, `hsl(${(h + 40) % 360},70%,42%)`);
-            ctx.fillStyle = cielo;
-            ctx.fillRect(0, 0, W, H);
-
-            const lx = W * (0.12 + r() * 0.76), ly = H * 0.2, lr = H * 0.07;
-            const aura = ctx.createRadialGradient(lx, ly, lr * 0.5, lx, ly, lr * 4);
-            aura.addColorStop(0, 'rgba(255,250,220,0.5)');
-            aura.addColorStop(1, 'rgba(255,250,220,0)');
-            ctx.fillStyle = aura;
-            ctx.fillRect(0, 0, W, H);
-            ctx.fillStyle = '#FDF6D8';
-            ctx.beginPath(); ctx.arc(lx, ly, lr, 0, Math.PI * 2); ctx.fill();
-
-            for (let capa = 0; capa < 3; capa++) {
-                ctx.fillStyle = `hsl(${h},${40 - capa * 8}%,${20 - capa * 6}%)`;
-                let x = 0;
-                while (x < W) {
-                    const bw = W * (0.04 + r() * 0.06);
-                    const bh = H * (0.18 + r() * 0.3 + (2 - capa) * 0.05);
-                    ctx.fillStyle = `hsl(${h},${40 - capa * 8}%,${20 - capa * 6}%)`;
-                    ctx.fillRect(x, H - bh, bw, bh);
-                    if (capa === 2) {
-                        const v = Math.max(4, W / 90);
-                        for (let wy = H - bh + v; wy < H - v * 2; wy += v * 2) {
-                            for (let wx = x + v * 0.6; wx < x + bw - v; wx += v * 1.8) {
-                                if (r() < 0.45) {
-                                    ctx.fillStyle = `rgba(255,${200 + r() * 40},${100 + r() * 60},0.9)`;
-                                    ctx.fillRect(wx, wy, v, v);
-                                }
-                            }
-                        }
-                    }
-                    x += bw + r() * W * 0.006;
-                }
-            }
-        }
-
-        async function generarImagen(W, H) {
-            const lienzo = document.createElement('canvas');
-            lienzo.width = W;
-            lienzo.height = H;
-            const ctx = lienzo.getContext('2d');
-            const r = crearGenerador(Math.floor(Math.random() * 4294967296));
-            [genPaisaje, genFormas, genMandala, genCiudad][Math.floor(r() * 4)](ctx, W, H, r);
-            const blob = await new Promise((res) => lienzo.toBlob(res, 'image/jpeg', 0.9));
-            return URL.createObjectURL(blob);
-        }
-
-        // picsum.photos devuelve la foto recortada exactamente a Ancho x Alto
-        function cargarFoto(url) {
+        function cargarImagen(url, titulo) {
             return new Promise((resolve, reject) => {
                 const img = new Image();
-                const t = setTimeout(() => { img.src = ''; reject(new Error('timeout')); }, TIMEOUT_FOTO_MS);
-                img.onload = () => { clearTimeout(t); resolve(url); };
+                const t = setTimeout(() => { img.src = ''; reject(new Error('timeout')); }, TIMEOUT_IMAGEN_MS);
+                img.onload = () => {
+                    clearTimeout(t);
+                    if (img.naturalWidth < 400) reject(new Error('imagen demasiado pequeña'));
+                    else resolve({ url, titulo, iw: img.naturalWidth, ih: img.naturalHeight });
+                };
                 img.onerror = () => { clearTimeout(t); reject(new Error('error')); };
                 img.src = url;
             });
         }
 
-        async function prepararImagen(c, f) {
-            const W = Math.min(1200, c * 220);
-            const H = Math.round((W * f) / c);
-            const modo = selImagenes.value;
-            const usarFoto = modo === 'fotos' || (modo === 'mixta' && Math.random() < 0.5);
+        // Busca en Commons fotos JPEG grandes y no panorámicas dentro de una búsqueda concreta
+        async function consultarCommons(busqueda, desplazamiento) {
+            const params = new URLSearchParams({
+                action: 'query', format: 'json', origin: '*',
+                generator: 'search', gsrsearch: busqueda, gsrnamespace: '6',
+                gsrlimit: '20', gsroffset: String(desplazamiento),
+                prop: 'imageinfo', iiprop: 'url|size|mime', iiurlwidth: String(ANCHO_IMAGEN)
+            });
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), TIMEOUT_API_MS);
+            try {
+                const resp = await fetch(`${API_COMMONS}?${params}`, { signal: ctrl.signal });
+                if (!resp.ok) throw new Error('API ' + resp.status);
+                const datos = await resp.json();
+                return Object.values(datos.query?.pages ?? {})
+                    .map((p) => ({ id: p.title, info: p.imageinfo?.[0] }))
+                    .filter(({ id, info }) => info && info.mime === 'image/jpeg' && info.width >= 1600 && info.thumburl
+                        && info.thumbwidth / info.thumbheight > 0.6 && info.thumbwidth / info.thumbheight < 2.2
+                        && !usadas.has(id) && !fallidas.has(id));
+            } finally {
+                clearTimeout(t);
+            }
+        }
 
-            if (usarFoto) {
-                try {
-                    const semilla = Math.random().toString(36).slice(2, 10);
-                    return await cargarFoto(`https://picsum.photos/seed/${semilla}/${W}/${H}`);
-                } catch (e) {
-                    Toast.fire({ icon: 'info', title: 'No se pudo descargar la foto: se usa una imagen generada', timer: 2200 });
+        async function candidatoPaisaje() {
+            for (let i = 0; i < 3; i++) {
+                const categoria = CATEGORIAS_PAISAJE[aleatorio(CATEGORIAS_PAISAJE.length)];
+                const lista = await consultarCommons(`incategory:"${categoria}" filetype:bitmap`, i === 0 ? aleatorio(150) : 0);
+                if (lista.length) {
+                    const elegido = lista[aleatorio(lista.length)];
+                    return { id: elegido.id, url: elegido.info.thumburl, titulo: '' };
                 }
             }
-            return generarImagen(W, H);
+            throw new Error('sin paisajes');
+        }
+
+        function candidatoCuadro() {
+            let libres = CUADROS.filter(([archivo]) => !usadas.has(archivo) && !fallidas.has(archivo));
+            if (libres.length === 0) {                       // Ya se vieron todos: se vuelve a empezar
+                CUADROS.forEach(([archivo]) => usadas.delete(archivo));
+                libres = CUADROS.filter(([archivo]) => !fallidas.has(archivo));
+            }
+            if (libres.length === 0) throw new Error('sin cuadros');
+            const [archivo, titulo] = libres[aleatorio(libres.length)];
+            return {
+                id: archivo, titulo,
+                url: `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(archivo)}?width=${ANCHO_IMAGEN}`
+            };
+        }
+
+        async function candidatoCuadroBusqueda() {
+            const lista = await consultarCommons('painting "oil on canvas" incategory:"Featured pictures on Wikimedia Commons" filetype:bitmap', aleatorio(60));
+            if (!lista.length) throw new Error('sin cuadros');
+            const elegido = lista[aleatorio(lista.length)];
+            return { id: elegido.id, url: elegido.info.thumburl, titulo: '' };
+        }
+
+        // Devuelve { url, titulo, iw, ih } de una imagen real ya descargada por el navegador
+        async function obtenerImagen() {
+            const modo = selImagenes.value;
+            const tipo = modo === 'mixta' ? (Math.random() < 0.5 ? 'paisajes' : 'cuadros') : modo;
+
+            for (let intento = 0; intento < 4; intento++) {
+                let cand = null;
+                try {
+                    if (tipo === 'cuadros') cand = intento < 3 ? candidatoCuadro() : await candidatoCuadroBusqueda();
+                    else cand = await candidatoPaisaje();
+                    const img = await cargarImagen(cand.url, cand.titulo);
+                    usadas.add(cand.id);
+                    return img;
+                } catch (e) {
+                    if (cand) fallidas.add(cand.id);
+                }
+            }
+
+            // Último recurso: foto real al azar de picsum.photos
+            const semilla = Math.random().toString(36).slice(2, 10);
+            return cargarImagen(`https://picsum.photos/seed/${semilla}/1280/853`, '');
         }
 
         /* ===== 9. DISPOSICIÓN (tablero + bandeja) ===== */
@@ -947,14 +916,16 @@
             labelPiezas.textContent = piezas.length ? `${colocadas}/${piezas.length}` : '0/0';
         }
 
-        function construirPuzzle(url, c, f) {
+        function construirPuzzle(img, c, f) {
             limpiarMesa();
-            if (urlBlob && urlBlob !== url) URL.revokeObjectURL(urlBlob);
-            urlBlob = url.startsWith('blob:') ? url : null;
 
             cols = c;
             filas = f;
-            mesa.style.setProperty('--img', `url("${url}")`);
+            // La imagen se recorta (centrada) para ocupar justo el tablero, sin deformarse
+            const proporcionTablero = c / f, proporcionImagen = img.iw / img.ih;
+            mesa.style.setProperty('--img', `url("${img.url}")`);
+            mesa.style.setProperty('--kx', Math.max(1, proporcionImagen / proporcionTablero));
+            mesa.style.setProperty('--ky', Math.max(1, proporcionTablero / proporcionImagen));
             mesa.style.setProperty('--cols', c);
             mesa.style.setProperty('--rows', f);
 
@@ -1052,19 +1023,41 @@
             mensaje.hidden = !texto;
         }
 
+        function falloDeImagen() {
+            const final = puntuacion;
+            guardarPuntuacion(final);
+            reiniciarJuego();
+            Swal.fire({
+                title: 'No se pudo cargar la imagen',
+                text: 'Comprueba la conexión a internet e inténtalo de nuevo.',
+                icon: 'error',
+                confirmButtonText: 'Aceptar'
+            });
+        }
+
         async function iniciarNivel() {
             const id = partidaId;
             jugando = false;
-            const [c, f] = configNivel(nivel);
-            mostrarMensaje('Preparando la imagen…');
+            mostrarMensaje('Cargando la imagen…');
 
-            const url = await prepararImagen(c, f);
+            let img = null;
+            try { img = (precargada && await precargada) || await obtenerImagen(); } catch (e) { img = null; }
+            precargada = null;
             if (id !== partidaId) return;           // La partida terminó mientras se cargaba
+            if (!img) { falloDeImagen(); return; }
 
+            // Imagen vertical (p. ej. La Gioconda): el tablero también se coloca en vertical
+            let [c, f] = configNivel(nivel);
+            const proporcion = img.iw / img.ih;
+            if (Math.abs(Math.log(f / c / proporcion)) < Math.abs(Math.log(c / f / proporcion))) [c, f] = [f, c];
+
+            tituloActual = img.titulo || '';
             mostrarMensaje('');
-            construirPuzzle(url, c, f);
+            construirPuzzle(img, c, f);
             jugando = true;
             iniciarBarraTiempo(nivel);              // El reloj arranca cuando ya se ven las piezas
+
+            precargada = obtenerImagen().catch(() => null);   // Mientras juegas, se descarga la del siguiente nivel
         }
 
         function nivelCompletado() {
@@ -1080,7 +1073,8 @@
             mostrarBarraReiniciada(nivel);          // Barra llena y 5 s más para el siguiente puzzle
 
             mesa.classList.add('completo');
-            Toast.fire({ icon: 'success', title: `¡Puzzle completado! +${bono} pts por tiempo`, timer: 1600 });
+            const nombre = tituloActual ? ` «${tituloActual}»` : '';
+            Toast.fire({ icon: 'success', title: `¡Puzzle completado!${nombre} +${bono} pts por tiempo`, timer: 2400 });
 
             setTimeout(() => {
                 if (id !== partidaId) return;
@@ -1093,6 +1087,7 @@
             solicitarPantallaCompleta();
             estadoBotonComenzar(false);
             partidaId++;
+            precargada = null;
             nivel = 1;
             puntuacion = 0;
             labelLevel.textContent = 1;
@@ -1103,6 +1098,7 @@
 
         function reiniciarJuego() {
             partidaId++;
+            precargada = null;
             detenerBarraTiempo();
             jugando = false;
             limpiarMesa();
