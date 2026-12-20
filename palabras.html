@@ -2,9 +2,14 @@
 <html lang="es">
 <head>
     <link rel="manifest" href="manifest.json">
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Mente En Forma">
+    <meta name="theme-color" content="#0F172A">
     <title>Anagramas - Mente En Forma</title>
   
     <style>
@@ -29,6 +34,7 @@
         body {
             display: flex;
             height: 100vh;
+            height: 100dvh; /* iPad/Safari: ignora las barras del navegador */
             background-color: var(--main-bg);
             color: var(--text-color);
             overflow: hidden;
@@ -545,6 +551,150 @@
                 font-size: 1.1rem;
             }
         }
+
+        /* =====================================================
+           AJUSTES PARA iPAD (se aplican por encima de lo anterior)
+           ===================================================== */
+        html {
+            -webkit-text-size-adjust: 100%;
+            overscroll-behavior: none;          /* sin rebote ni "tirar para recargar" */
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;         /* sin zoom por doble toque */
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            /* Respeta el indicador de inicio y los bordes en modo app */
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        .tiempo-barra-contenedor {
+            height: 16px;
+            top: env(safe-area-inset-top, 0px);
+        }
+
+        aside { overflow-y: auto; }
+        .brand svg { flex-shrink: 0; }          /* el logo ya no se aplasta */
+
+        /* En horizontal el tablero/juego no debe quedar pegado a la barra de tiempo */
+        @media (orientation: landscape) { main { padding-top: 24px; } }
+
+        .btn-comenzar, .btn-salir-fullscreen {
+            min-height: 48px;                   /* objetivo táctil cómodo (Apple recomienda 44 pt) */
+            font-size: 1rem;
+        }
+
+        .stat-title { font-size: 0.75rem; }
+
+        /* En pantallas táctiles el :hover se queda "pegado": se anula y se refuerza :active */
+        @media (hover: none) {
+            .stat-card:hover { transform: none; border-color: rgba(255, 255, 255, 0.1); }
+            .btn-comenzar:hover { background-color: #28a745; }
+            .btn-salir-fullscreen:hover:not(:disabled) { background-color: #DC2626; }
+        }
+        .btn-comenzar:active:not(:disabled) { background-color: #1E7E34; }
+        .btn-salir-fullscreen:active:not(:disabled) { background-color: #B91C1C; }
+
+        /* iPad en vertical: el menú pasa a una franja superior y el juego usa todo el ancho */
+        @media (orientation: portrait) and (min-width: 700px) {
+            body { flex-direction: column; }
+
+            aside {
+                width: 100%;
+                height: auto;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 22px 24px 12px;
+                flex-shrink: 0;
+            }
+
+            .brand { margin-bottom: 0; }
+            .menu-label { display: none; }
+
+            .panel-control {
+                flex-direction: row;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 10px;
+            }
+
+            .stat-card { padding: 6px 16px; min-width: 104px; }
+            .stat-value { font-size: 1.4rem; }
+
+            .btn-comenzar, .btn-salir-fullscreen {
+                width: auto;
+                margin-top: 0;
+                padding: 12px 22px;
+            }
+        }
+
+        /* ---- Palabras: palabra y respuesta a todo el ancho, teclado que escala con la altura ---- */
+        main { padding: 12px; }
+
+        .game-container {
+            padding: clamp(12px, 2.4dvh, 32px);
+            gap: clamp(10px, 2dvh, 22px);
+        }
+
+        .intentos-contenedor-exterior, .comodines-contenedor-exterior { height: 56px; }
+        .corazon { font-size: 1.6rem; }
+        .btn-comodin { width: 46px; height: 46px; font-size: 1.4rem; }
+
+        .seccion-palabras {
+            flex-direction: column;
+            gap: clamp(8px, 1.6dvh, 16px);
+        }
+
+        .box-palabra-desordenada, .box-pantalla-respuesta {
+            flex: none;
+            width: 100%;
+            height: clamp(68px, 10.5dvh, 120px);
+        }
+
+        /* Tamaños de partida; el JS los reduce solo si la palabra es muy larga */
+        .operacion-texto { font-size: clamp(2rem, 4.2vw, 3.6rem); letter-spacing: 0.1em; }
+        .box-pantalla-respuesta { font-size: clamp(1.8rem, 3.6vw, 3rem); letter-spacing: 0.1em; }
+
+        .teclado-qwerty-container {
+            gap: clamp(6px, 1.2dvh, 12px);
+            margin-top: 0;
+        }
+
+        .fila-qwerty {
+            height: clamp(54px, 8.4dvh, 96px);
+            gap: clamp(6px, 1dvh, 12px);
+        }
+
+        .btn-key {
+            font-size: clamp(1.4rem, 3dvh, 2.2rem);
+            border-radius: 12px;
+        }
+
+        .btn-validar { max-width: 560px; }
+
+        .btn-key:active { background-color: var(--cell-hover); transform: scale(0.95); }
+        .btn-borrar:active { background-color: #B45309; }
+        .btn-validar:active { background-color: #15803D; }
+
+        @media (hover: none) {
+            .btn-key:hover { background-color: var(--cell-bg); transform: none; border-color: #334155; }
+            .btn-borrar:hover { background-color: #D97706; }
+            .btn-validar:hover { background-color: #16A34A; }
+            .btn-comodin:hover:not(:disabled) {
+                transform: none;
+                background: linear-gradient(145deg, #334155, #1e293b);
+                border-color: #475569;
+                box-shadow: 0 3px 0 #0f172a, 0 4px 6px rgba(0,0,0,0.4);
+            }
+        }
     </style>
 </head>
 <body>
@@ -626,6 +776,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getFirestore, doc, getDoc, setDoc, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
+        /* ===== 1. FIREBASE ===== */
         const firebaseConfig = {
             apiKey: "AIzaSyBIMivopA82_zR5ZG96tX6jxghv9uL9tmE",
             authDomain: "puntuacionesminijuegos.firebaseapp.com",
@@ -634,635 +785,577 @@
             messagingSenderId: "81023769064",
             appId: "1:81023769064:web:9194299f3d24581105ec5d"
         };
+        const db = getFirestore(initializeApp(firebaseConfig));
+        const REF_RECORD = doc(db, "puntuaciones", "recordAnagramas");
 
-        const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
+        /* ===== 2. CONFIGURACIÓN DEL JUEGO ===== */
+        const TIEMPO_BASE_MS = 45000;          // Duración del nivel 1
+        const INCREMENTO_POR_NIVEL_MS = 5000;  // +5 s por cada nivel superado
+        const INTERVALO_PISTA_AUTO_MS = 10000; // Letra gratis cada 10 s
+        const INTENTOS_POR_PALABRA = 3;
+        const COMODINES_INICIALES = 3;
+        const INTERVALO_BARRA_MS = 50;
+        const URL_DICCIONARIO = "https://cdn.jsdelivr.net/gh/bitcoin/bips@master/bip-0039/spanish.txt";
 
-        // BANCO LOCAL DE RESPALDO
+        const duracionDelNivel = (nivel) => TIEMPO_BASE_MS + (nivel - 1) * INCREMENTO_POR_NIVEL_MS;
+
+        // Banco local de respaldo (el diccionario remoto no tiene palabras de más de 8 letras)
         const DICCIONARIO_LOCAL = {
             cortas: ["CASA", "GATO", "PERRO", "MESA", "SOLAR", "LAGO", "NUBE", "FLOR", "PADRE", "MADRE", "LIBRO", "ARBOL"],
             medianas: ["CAMINO", "CIUDAD", "TIEMPO", "PINTURA", "CABEZA", "CAMISA", "BLANCO", "MUSICA", "MADERA", "VERANO"],
             largas: ["VENTANA", "SEMANA", "JUGADOR", "TRABAJO", "HERMANO", "TELEFONO", "ESCUELA", "PLANETA", "MONTAÑA"],
-            muyLargas: ["COMPUTADORA", "ARQUITECTURA", "DICCIONARIO", "FOTOGRAFIA", "LITERATURA", "MATEMATICAS"]
+            muyLargas: [
+                "COMPUTADORA", "ARQUITECTURA", "DICCIONARIO", "FOTOGRAFIA", "LITERATURA", "MATEMATICAS",
+                "BIBLIOTECA", "UNIVERSIDAD", "HELICOPTERO", "MURCIELAGO", "REFRIGERADOR", "HERRAMIENTA",
+                "TERMOMETRO", "ELECTRICIDAD", "TRANSPORTE", "CONOCIMIENTO", "PROFESIONAL", "TELEVISION"
+            ]
         };
 
+        /* ===== 3. REFERENCIAS DEL DOM ===== */
+        const $ = (id) => document.getElementById(id);
+        const barra = $('barraRelleno');
+        const btnComenzar = $('btn-comenzar');
+        const btnSalirFS = $('btn-salir-fullscreen');
+        const labelLevel = $('label-level');
+        const labelScore = $('label-score');
+        const labelRecord = $('label-record');
+        const labelPalabra = $('label-operacion');
+        const pantalla = $('pantalla-respuesta');
+        const corazones = [1, 2, 3].map((i) => $(`corazon-${i}`));
+        const comodines = [1, 2, 3].map((i) => $(`comodin-${i}`));
+
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false
+        });
+
+        /* ===== 4. ESTADO ===== */
         let temporizador = null;
         let temporizadorAutoPista = null;
-        let tiempoRestante = 0;
-        const TIEMPO_TOTAL_MS = 45000;
-        const INTERVALO_PISTA_AUTO_MS = 10000; // Revela una letra automática cada 10 segundos
+        let finNivelMs = 0;
+        let duracionNivelMs = TIEMPO_BASE_MS;
         let nivel = 1;
-        let intentos = 3;
-        let comodinesRestantes = 3;
+        let intentos = INTENTOS_POR_PALABRA;
+        let comodinesRestantes = COMODINES_INICIALES;
+        let puntuacion = 0;
+        let recordLocal = 0;
         let palabraCorrecta = "";
-        
-        // Control de pista acumulada por tiempo si el usuario está escribiendo
-        let pistaPendiente = false;
-
-        // Control de sesión y palabras jugadas en Firebase
-        let idSesionJuego = null;
-        let palabrasJugadasPartida = [];
-
-        // Arreglos de control para casillas fijas y comodines
-        let casillasUsuario = []; 
-        let casillasFijas = []; 
+        let pistaPendiente = false;   // Pista automática retenida mientras el usuario escribe
         let procesandoEstado = false;
 
-        function usuarioEstaEscribiendo() {
-            // Devuelve true si el usuario ha introducido al menos una letra no fija
-            for (let i = 0; i < casillasUsuario.length; i++) {
-                if (!casillasFijas[i] && casillasUsuario[i] !== "_") {
-                    return true;
-                }
-            }
-            return false;
-        }
+        let casillasUsuario = [];
+        let casillasFijas = [];
 
-        function construirTeclado() {
-            const contenedor = document.getElementById('teclado');
-            contenedor.innerHTML = "";
+        let idSesionJuego = null;
+        let cadenaSesion = Promise.resolve();   // Cola de escrituras a Firestore (no bloquea el juego)
+        const palabrasJugadas = new Set();
 
-            const filasQWERTY = [
-                ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
-                ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Ñ"],
-                ["Z", "X", "C", "V", "B", "N", "M"]
-            ];
-
-            filasQWERTY.forEach((filaLetras, index) => {
-                const divFila = document.createElement('div');
-                divFila.className = "fila-qwerty";
-
-                filaLetras.forEach(letra => {
-                    const btn = document.createElement('button');
-                    btn.className = "btn-key btn-letra";
-                    btn.textContent = letra;
-                    btn.setAttribute('data-val', letra);
-                    btn.addEventListener('click', () => agregarLetra(letra));
-                    divFila.appendChild(btn);
-                });
-
-                if (index === 2) {
-                    const btnBorrar = document.createElement('button');
-                    btnBorrar.className = "btn-key btn-borrar";
-                    btnBorrar.id = "btn-borrar";
-                    btnBorrar.textContent = "⌫";
-                    btnBorrar.addEventListener('click', borrarCaracter);
-                    divFila.appendChild(btnBorrar);
-                }
-
-                contenedor.appendChild(divFila);
-            });
-
-            const filaValidar = document.createElement('div');
-            filaValidar.className = "fila-qwerty";
-
-            const btnValidar = document.createElement('button');
-            btnValidar.className = "btn-key btn-validar";
-            btnValidar.id = "btn-validar";
-            btnValidar.textContent = "Validar ✓";
-            btnValidar.addEventListener('click', validarRespuesta);
-            filaValidar.appendChild(btnValidar);
-
-            contenedor.appendChild(filaValidar);
-        }
-
-        // CONTROL PANTALLA COMPLETA
-        function estaEnPantallaCompleta() {
-            return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
-        }
+        /* ===== 5. PANTALLA COMPLETA ===== */
+        const estaEnPantallaCompleta = () =>
+            !!(document.fullscreenElement || document.webkitFullscreenElement);
 
         function solicitarPantallaCompleta() {
-            const elem = document.documentElement;
-            if (!estaEnPantallaCompleta()) {
-                if (elem.requestFullscreen) elem.requestFullscreen().catch(err => console.log(err));
-                else if (elem.webkitRequestFullscreen) elem.webkitRequestFullscreen();
-                else if (elem.msRequestFullscreen) elem.msRequestFullscreen();
-            }
+            if (estaEnPantallaCompleta()) return;
+            const el = document.documentElement;
+            (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
         }
 
         function salirPantallaCompleta() {
-            if (estaEnPantallaCompleta()) {
-                if (document.exitFullscreen) document.exitFullscreen();
-                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-                else if (document.msExitFullscreen) document.msExitFullscreen();
-            }
+            if (!estaEnPantallaCompleta()) return;
+            (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
         }
 
-        function actualizarEstadoBotonFullscreen() {
-            document.getElementById('btn-salir-fullscreen').disabled = !estaEnPantallaCompleta();
-        }
-
-        ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(e => {
-            document.addEventListener(e, actualizarEstadoBotonFullscreen);
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => {
+            document.addEventListener(ev, () => { btnSalirFS.disabled = !estaEnPantallaCompleta(); });
         });
 
-        // FIREBASE: GESTIÓN DE RÉCORD Y SESIÓN DE PALABRAS JUGADAS
+        /* ===== 6. FIREBASE: RÉCORD Y SESIÓN ===== */
         async function cargarRecordHistorico() {
             try {
-                const docRef = doc(db, "puntuaciones", "recordAnagramas");
-                const docSnap = await getDoc(docRef);
-                if (docSnap.exists()) {
-                    document.getElementById('label-record').textContent = docSnap.data().puntuacion || 0;
+                const snap = await getDoc(REF_RECORD);
+                if (snap.exists()) {
+                    recordLocal = snap.data().puntuacion || 0;
+                    labelRecord.textContent = recordLocal;
                 }
             } catch (error) {
                 console.error("Error al cargar récord:", error);
             }
         }
 
-        async function guardarPuntuacion(nuevaPuntuacion) {
+        async function guardarPuntuacion(nueva) {
+            if (nueva <= recordLocal) return;
             try {
-                const docRef = doc(db, "puntuaciones", "recordAnagramas");
-                const docSnap = await getDoc(docRef);
-                let actual = 0;
-                if (docSnap.exists()) actual = docSnap.data().puntuacion || 0;
-
-                if (nuevaPuntuacion > actual) {
-                    await setDoc(docRef, { puntuacion: nuevaPuntuacion });
-                    document.getElementById('label-record').textContent = nuevaPuntuacion;
+                const snap = await getDoc(REF_RECORD);
+                const actual = snap.exists() ? (snap.data().puntuacion || 0) : 0;
+                if (nueva > actual) {
+                    await setDoc(REF_RECORD, { puntuacion: nueva });
+                    recordLocal = nueva;
+                } else {
+                    recordLocal = actual;
                 }
+                labelRecord.textContent = recordLocal;
             } catch (error) {
                 console.error("Error al guardar puntuación:", error);
             }
         }
 
-        async function iniciarSesionFirebase() {
+        // Las escrituras de sesión se encolan y NO se esperan: no retrasan ni la partida ni cada palabra
+        function iniciarSesionFirebase() {
             idSesionJuego = "partida_" + Date.now();
-            palabrasJugadasPartida = [];
-            try {
-                const docRef = doc(db, "sesiones_juego", idSesionJuego);
-                await setDoc(docRef, {
-                    creada: new Date().toISOString(),
-                    palabrasUsadas: []
-                });
-            } catch (e) {
-                console.warn("No se pudo iniciar la sesión en Firestore:", e);
-            }
+            palabrasJugadas.clear();
+            const ref = doc(db, "sesiones_juego", idSesionJuego);
+            cadenaSesion = setDoc(ref, { creada: new Date().toISOString(), palabrasUsadas: [] })
+                .catch((e) => console.warn("No se pudo iniciar la sesión en Firestore:", e));
         }
 
-        async function registrarPalabraEnFirebase(palabra) {
-            palabrasJugadasPartida.push(palabra);
+        function registrarPalabraEnFirebase(palabra) {
+            palabrasJugadas.add(palabra);
             if (!idSesionJuego) return;
-            try {
-                const docRef = doc(db, "sesiones_juego", idSesionJuego);
-                await updateDoc(docRef, {
-                    palabrasUsadas: arrayUnion(palabra)
-                });
-            } catch (e) {
-                console.warn("No se pudo actualizar el registro de palabras en Firestore:", e);
-            }
+            const ref = doc(db, "sesiones_juego", idSesionJuego);
+            cadenaSesion = cadenaSesion
+                .then(() => updateDoc(ref, { palabrasUsadas: arrayUnion(palabra) }))
+                .catch((e) => console.warn("No se pudo registrar la palabra en Firestore:", e));
         }
 
         cargarRecordHistorico();
 
-        function actualizarInterfazIntentos() {
-            const c1 = document.getElementById('corazon-1');
-            const c2 = document.getElementById('corazon-2');
-            const c3 = document.getElementById('corazon-3');
+        /* ===== 7. DICCIONARIO (se descarga una sola vez, en segundo plano) ===== */
+        // Quita tildes pero conserva la Ñ (antes "NIÑO" se convertía en "NINO")
+        const normalizarPalabra = (w) => w
+            .trim()
+            .toUpperCase()
+            .replace(/Ñ/g, "#")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/#/g, "Ñ");
 
-            c1.className = intentos >= 1 ? "corazon activo" : "corazon inactivo";
-            c2.className = intentos >= 2 ? "corazon activo" : "corazon inactivo";
-            c3.className = intentos >= 3 ? "corazon activo" : "corazon inactivo";
+        async function cargarDiccionario() {
+            try {
+                const resp = await fetch(URL_DICCIONARIO, { signal: AbortSignal.timeout?.(5000) });
+                if (!resp.ok) return [];
+                const texto = await resp.text();
+                return texto.split("\n").map(normalizarPalabra).filter((w) => /^[A-ZÑ]{4,}$/.test(w));
+            } catch (e) {
+                console.warn("Diccionario remoto no disponible, se usará el local:", e);
+                return [];
+            }
+        }
+        const promesaDiccionario = cargarDiccionario();
+
+        function rangoPorNivel(n) {
+            if (n >= 9) return { min: 9, max: 12, categoria: "muyLargas" };
+            if (n >= 6) return { min: 7, max: 8, categoria: "largas" };
+            if (n >= 3) return { min: 6, max: 7, categoria: "medianas" };
+            return { min: 4, max: 5, categoria: "cortas" };
         }
 
-        function actualizarInterfazComodines() {
-            for (let i = 1; i <= 3; i++) {
-                const btnComodin = document.getElementById(`comodin-${i}`);
-                if (i <= comodinesRestantes) {
-                    btnComodin.disabled = false;
-                } else {
-                    btnComodin.disabled = true;
-                }
+        const elegirAleatorio = (lista) => lista[Math.floor(Math.random() * lista.length)];
+
+        async function obtenerPalabraAleatoria() {
+            const { min, max, categoria } = rangoPorNivel(nivel);
+            const diccionario = await promesaDiccionario;
+
+            const candidatas = diccionario.filter((p) =>
+                p.length >= min && p.length <= max && !palabrasJugadas.has(p));
+
+            let palabra;
+            if (candidatas.length > 0) {
+                palabra = elegirAleatorio(candidatas);
+            } else {
+                const lista = DICCIONARIO_LOCAL[categoria];
+                const sinRepetir = lista.filter((p) => !palabrasJugadas.has(p));
+                palabra = elegirAleatorio(sinRepetir.length > 0 ? sinRepetir : lista);
             }
+
+            registrarPalabraEnFirebase(palabra);
+            return palabra;
         }
 
         function desordenarPalabra(palabra) {
-            let arreglo = palabra.split("");
+            const letras = palabra.split("");
             let mezclada = palabra;
-
             while (mezclada === palabra && palabra.length > 1) {
-                for (let i = arreglo.length - 1; i > 0; i--) {
+                for (let i = letras.length - 1; i > 0; i--) {
                     const j = Math.floor(Math.random() * (i + 1));
-                    [arreglo[i], arreglo[j]] = [arreglo[j], arreglo[i]];
+                    [letras[i], letras[j]] = [letras[j], letras[i]];
                 }
-                mezclada = arreglo.join("");
+                mezclada = letras.join("");
             }
             return mezclada;
         }
 
-        let diccionarioGlobalEspanol = null;
-
-        async function obtenerPalabraAleatoria() {
-            let minLongitud = 4, maxLongitud = 5;
-            let categoriaLocal = "cortas";
-
-            if (nivel >= 3 && nivel < 6) { minLongitud = 6; maxLongitud = 7; categoriaLocal = "medianas"; }
-            if (nivel >= 6 && nivel < 9) { minLongitud = 7; maxLongitud = 8; categoriaLocal = "largas"; }
-            if (nivel >= 9) { minLongitud = 9; maxLongitud = 12; categoriaLocal = "muyLargas"; }
-
-            let palabraCandidata = "";
-
-            try {
-                if (!diccionarioGlobalEspanol) {
-                    const resp = await fetch("https://cdn.jsdelivr.net/gh/bitcoin/bips@master/bip-0039/spanish.txt");
-                    
-                    if (resp.ok) {
-                        const texto = await resp.text();
-                        diccionarioGlobalEspanol = texto
-                            .split("\n")
-                            .map(w => w.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""))
-                            .filter(w => w.length > 0);
-                    }
-                }
-
-                if (diccionarioGlobalEspanol && diccionarioGlobalEspanol.length > 0) {
-                    const palabrasFiltradas = diccionarioGlobalEspanol.filter(limpia => 
-                        /^[A-ZÑ]+$/.test(limpia) && 
-                        limpia.length >= minLongitud && 
-                        limpia.length <= maxLongitud && 
-                        !palabrasJugadasPartida.includes(limpia)
-                    );
-
-                    if (palabrasFiltradas.length > 0) {
-                        palabraCandidata = palabrasFiltradas[Math.floor(Math.random() * palabrasFiltradas.length)];
-                    }
-                }
-            } catch (e) {
-                console.error("Error al obtener las palabras remotas:", e);
-            }
-
-            if (!palabraCandidata) {
-                console.warn("Utilizando diccionario de respaldo local.");
-                const listaLocal = DICCIONARIO_LOCAL[categoriaLocal];
-                const sinRepetir = listaLocal.filter(p => !palabrasJugadasPartida.includes(p));
-                
-                if (sinRepetir.length > 0) {
-                    palabraCandidata = sinRepetir[Math.floor(Math.random() * sinRepetir.length)];
-                } else {
-                    palabraCandidata = listaLocal[Math.floor(Math.random() * listaLocal.length)];
-                }
-            }
-
-            await registrarPalabraEnFirebase(palabraCandidata);
-            return palabraCandidata;
+        /* ===== 8. BARRA DE TIEMPO =====
+           Cada nivel superado: la barra se reinicia, dura 5 s más que el anterior
+           y se consume SIEMPRE a la misma velocidad (1 s por segundo real). */
+        function pintarBarra(restanteMs) {
+            const pct = Math.max(0, Math.min(100, (restanteMs / duracionNivelMs) * 100));
+            barra.style.width = pct + '%';
+            barra.style.backgroundColor = pct < 25 ? '#f44336' : '#4CAF50';
         }
 
-        async function generarOperacion() {
-            document.getElementById('label-operacion').textContent = "CARGANDO...";
-            palabraCorrecta = await obtenerPalabraAleatoria();
-            
-            const palabraDesordenada = desordenarPalabra(palabraCorrecta);
-            document.getElementById('label-operacion').textContent = palabraDesordenada;
-            
-            casillasUsuario = new Array(palabraCorrecta.length).fill("_");
-            casillasFijas = new Array(palabraCorrecta.length).fill(false);
-            
-            pistaPendiente = false;
-            intentos = 3;
-            actualizarInterfazIntentos();
-            actualizarPantallaRespuesta();
-            iniciarTemporizadorAutoPista();
+        function detenerBarraTiempo() {
+            if (temporizador) clearInterval(temporizador);
+            temporizador = null;
+        }
+
+        function detenerAutoPista() {
+            if (temporizadorAutoPista) clearInterval(temporizadorAutoPista);
+            temporizadorAutoPista = null;
+        }
+
+        function iniciarBarraTiempo(nivelDeJuego) {
+            detenerBarraTiempo();
+            duracionNivelMs = duracionDelNivel(nivelDeJuego);
+            finNivelMs = performance.now() + duracionNivelMs;
+            pintarBarra(duracionNivelMs);
+
+            temporizador = setInterval(() => {
+                const restante = finNivelMs - performance.now();
+                if (restante <= 0) {
+                    detenerBarraTiempo();
+                    pintarBarra(0);
+                    terminarPartida({
+                        titulo: '¡Tiempo Agotado!',
+                        motivo: 'Se ha agotado el tiempo.',
+                        icono: 'warning'
+                    });
+                    return;
+                }
+                pintarBarra(restante);
+            }, INTERVALO_BARRA_MS);
+        }
+
+        // Deja la barra llena (con la duración del siguiente nivel) mientras se prepara la nueva palabra
+        function mostrarBarraReiniciada(nivelDeJuego) {
+            duracionNivelMs = duracionDelNivel(nivelDeJuego);
+            pintarBarra(duracionNivelMs);
+        }
+
+        /* ===== 9. INTERFAZ ===== */
+        function actualizarInterfazIntentos() {
+            corazones.forEach((c, i) => {
+                c.className = i < intentos ? "corazon activo" : "corazon inactivo";
+            });
+        }
+
+        function actualizarInterfazComodines() {
+            comodines.forEach((btn, i) => { btn.disabled = i >= comodinesRestantes; });
         }
 
         function actualizarPantallaRespuesta() {
-            document.getElementById('pantalla-respuesta').textContent = casillasUsuario.join(" ");
+            pantalla.textContent = casillasUsuario.join(" ");
         }
 
-        // Revela una letra aleatoria sin completar todavía
+        function estadoBotonComenzar(habilitado) {
+            btnComenzar.disabled = !habilitado;
+            btnComenzar.style.backgroundColor = habilitado ? '#28a745' : '#808080';
+            btnComenzar.style.cursor = habilitado ? 'pointer' : 'not-allowed';
+        }
+
+        function usuarioEstaEscribiendo() {
+            return casillasUsuario.some((letra, i) => !casillasFijas[i] && letra !== "_");
+        }
+
+        function construirTeclado() {
+            const contenedor = $('teclado');
+            contenedor.innerHTML = "";
+
+            const filas = [
+                ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+                ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Ñ"],
+                ["Z", "X", "C", "V", "B", "N", "M"]
+            ];
+
+            const crearFila = () => {
+                const div = document.createElement('div');
+                div.className = "fila-qwerty";
+                return div;
+            };
+
+            filas.forEach((letras, index) => {
+                const fila = crearFila();
+                letras.forEach((letra) => {
+                    const btn = document.createElement('button');
+                    btn.className = "btn-key btn-letra";
+                    btn.textContent = letra;
+                    btn.dataset.val = letra;
+                    fila.appendChild(btn);
+                });
+                if (index === 2) {
+                    const btnBorrar = document.createElement('button');
+                    btnBorrar.className = "btn-key btn-borrar";
+                    btnBorrar.id = "btn-borrar";
+                    btnBorrar.textContent = "⌫";
+                    fila.appendChild(btnBorrar);
+                }
+                contenedor.appendChild(fila);
+            });
+
+            const filaValidar = crearFila();
+            const btnValidar = document.createElement('button');
+            btnValidar.className = "btn-key btn-validar";
+            btnValidar.id = "btn-validar";
+            btnValidar.textContent = "Validar ✓";
+            filaValidar.appendChild(btnValidar);
+            contenedor.appendChild(filaValidar);
+
+            // Un único listener para todo el teclado (delegación de eventos)
+            contenedor.addEventListener('click', (e) => {
+                const btn = e.target.closest('button');
+                if (!btn) return;
+                if (btn.id === 'btn-borrar') borrarCaracter();
+                else if (btn.id === 'btn-validar') validarRespuesta();
+                else if (btn.dataset.val) agregarLetra(btn.dataset.val);
+            });
+        }
+
+        /* ===== 10. PISTAS ===== */
+        const indicesLibres = () => {
+            const libres = [];
+            for (let i = 0; i < palabraCorrecta.length; i++) {
+                if (!casillasFijas[i]) libres.push(i);
+            }
+            return libres;
+        };
+
+        function hacerInsercionLetraPista() {
+            const libres = indicesLibres();
+            if (libres.length > 0) {
+                const pos = elegirAleatorio(libres);
+                casillasUsuario[pos] = palabraCorrecta[pos];
+                casillasFijas[pos] = true;
+                actualizarPantallaRespuesta();
+                Toast.fire({ icon: 'info', title: `Pista de tiempo: "${palabraCorrecta[pos]}"`, timer: 1200 });
+            }
+            pistaPendiente = false;
+        }
+
         function revelarLetraAleatoria() {
             if (procesandoEstado) return;
-
-            // Si el usuario está escribiendo, no la insertamos ahora; marcamos que hay una pendiente
+            // Si el usuario está escribiendo, la pista queda pendiente para no pisarle las letras
             if (usuarioEstaEscribiendo()) {
                 pistaPendiente = true;
                 return;
             }
-
             hacerInsercionLetraPista();
         }
 
-        function hacerInsercionLetraPista() {
-            let indicesLibres = [];
-            for (let i = 0; i < palabraCorrecta.length; i++) {
-                if (!casillasFijas[i]) {
-                    indicesLibres.push(i);
-                }
-            }
-
-            if (indicesLibres.length > 0) {
-                const posAleatoria = indicesLibres[Math.floor(Math.random() * indicesLibres.length)];
-                casillasUsuario[posAleatoria] = palabraCorrecta[posAleatoria];
-                casillasFijas[posAleatoria] = true;
-                actualizarPantallaRespuesta();
-
-                const Toast = Swal.mixin({
-                    toast: true,
-                    position: 'top-end',
-                    showConfirmButton: false,
-                    timer: 1200
-                });
-                Toast.fire({
-                    icon: 'info',
-                    title: `Pista de tiempo: "${palabraCorrecta[posAleatoria]}"`
-                });
-            }
-            pistaPendiente = false;
-        }
-
         function iniciarTemporizadorAutoPista() {
-            if (temporizadorAutoPista) clearInterval(temporizadorAutoPista);
-            temporizadorAutoPista = setInterval(() => {
-                revelarLetraAleatoria();
-            }, INTERVALO_PISTA_AUTO_MS);
+            detenerAutoPista();
+            temporizadorAutoPista = setInterval(revelarLetraAleatoria, INTERVALO_PISTA_AUTO_MS);
         }
 
         function usarComodin() {
             if (comodinesRestantes <= 0 || !temporizador || procesandoEstado) return;
 
-            let indicesLibres = [];
-            for (let i = 0; i < palabraCorrecta.length; i++) {
-                if (!casillasFijas[i]) {
-                    indicesLibres.push(i);
-                }
-            }
+            const libres = indicesLibres();
+            if (libres.length === 0) return;
 
-            if (indicesLibres.length > 0) {
-                const posAInsertar = indicesLibres[0];
-                casillasUsuario[posAInsertar] = palabraCorrecta[posAInsertar];
-                casillasFijas[posAInsertar] = true;
-                comodinesRestantes--;
-                
-                actualizarInterfazComodines();
-                actualizarPantallaRespuesta();
+            // Prioriza una casilla vacía para no borrar lo que el usuario ya ha escrito
+            const pos = libres.find((i) => casillasUsuario[i] === "_") ?? libres[0];
+            casillasUsuario[pos] = palabraCorrecta[pos];
+            casillasFijas[pos] = true;
+            comodinesRestantes--;
 
-                const Toast = Swal.mixin({
-                    toast: true,
-                    position: 'top-end',
-                    showConfirmButton: false,
-                    timer: 1000
-                });
-                Toast.fire({
-                    icon: 'info',
-                    title: `¡Pista activada! Letra: ${palabraCorrecta[posAInsertar]}`
-                });
-            }
+            actualizarInterfazComodines();
+            actualizarPantallaRespuesta();
+            Toast.fire({ icon: 'info', title: `¡Pista activada! Letra: ${palabraCorrecta[pos]}`, timer: 1000 });
+        }
+
+        /* ===== 10b. AJUSTE DE TEXTO =====
+           Las palabras de 9-12 letras no cabían en pantalla: se calcula el tamaño de fuente
+           (fuente monoespaciada) para que siempre quepan en su caja. */
+        function ajustarFuente(el, caja, caracteres, maxPx, minPx) {
+            const disponible = caja.clientWidth - 40;               // ancho de la caja menos sus márgenes
+            const px = (disponible / (caracteres * 0.7)) * 0.97;    // 0,6 em de glifo + 0,1 em de separación
+            el.style.fontSize = Math.floor(Math.max(minPx, Math.min(maxPx, px))) + 'px';
+        }
+
+        function ajustarTextos() {
+            if (!palabraCorrecta) return;
+            ajustarFuente(labelPalabra, labelPalabra.parentElement, palabraCorrecta.length, 64, 20);
+            ajustarFuente(pantalla, pantalla, palabraCorrecta.length * 2 - 1, 52, 16);
+        }
+
+        window.addEventListener('resize', ajustarTextos);
+        window.addEventListener('orientationchange', () => setTimeout(ajustarTextos, 250));
+
+        /* ===== 11. GENERAR PALABRA ===== */
+        async function generarPalabra() {
+            labelPalabra.textContent = "CARGANDO...";
+            palabraCorrecta = await obtenerPalabraAleatoria();
+            labelPalabra.textContent = desordenarPalabra(palabraCorrecta);
+
+            casillasUsuario = new Array(palabraCorrecta.length).fill("_");
+            casillasFijas = new Array(palabraCorrecta.length).fill(false);
+
+            pistaPendiente = false;
+            intentos = INTENTOS_POR_PALABRA;
+            actualizarInterfazIntentos();
+            actualizarPantallaRespuesta();
+            ajustarTextos();
+            iniciarTemporizadorAutoPista();
         }
 
         function agregarLetra(letra) {
             if (procesandoEstado) return;
-            
-            for (let i = 0; i < casillasUsuario.length; i++) {
-                if (!casillasFijas[i] && casillasUsuario[i] === "_") {
-                    casillasUsuario[i] = letra.toUpperCase();
-                    actualizarPantallaRespuesta();
-                    break;
-                }
-            }
+            const i = casillasUsuario.findIndex((c, idx) => !casillasFijas[idx] && c === "_");
+            if (i === -1) return;
+            casillasUsuario[i] = letra.toUpperCase();
+            actualizarPantallaRespuesta();
         }
 
         function borrarCaracter() {
             if (procesandoEstado) return;
-
             for (let i = casillasUsuario.length - 1; i >= 0; i--) {
                 if (!casillasFijas[i] && casillasUsuario[i] !== "_") {
                     casillasUsuario[i] = "_";
                     actualizarPantallaRespuesta();
-                    break;
+                    return;
                 }
             }
         }
 
+        /* ===== 12. CICLO DE PARTIDA ===== */
         function reiniciarJuego() {
-            if (temporizador) {
-                clearInterval(temporizador);
-                temporizador = null;
-            }
-            if (temporizadorAutoPista) {
-                clearInterval(temporizadorAutoPista);
-                temporizadorAutoPista = null;
-            }
-            tiempoRestante = 0;
+            detenerBarraTiempo();
+            detenerAutoPista();
             nivel = 1;
-            intentos = 3;
-            comodinesRestantes = 3;
+            intentos = INTENTOS_POR_PALABRA;
+            comodinesRestantes = COMODINES_INICIALES;
             procesandoEstado = false;
             pistaPendiente = false;
             idSesionJuego = null;
-            palabrasJugadasPartida = [];
+            palabrasJugadas.clear();
 
-            const pantalla = document.getElementById('pantalla-respuesta');
             pantalla.classList.remove('pantalla-fallo', 'pantalla-acierto');
-            
             actualizarInterfazIntentos();
             actualizarInterfazComodines();
-            
-            document.getElementById('label-level').textContent = nivel;
-            document.getElementById('label-operacion').textContent = "PALABRA";
+            labelLevel.textContent = nivel;
+            labelPalabra.textContent = "PALABRA";
+            palabraCorrecta = "";
+            labelPalabra.style.fontSize = '';
+            pantalla.style.fontSize = '';
             casillasUsuario = [];
             casillasFijas = [];
             actualizarPantallaRespuesta();
-
-            const boton = document.getElementById('btn-comenzar');
-            boton.disabled = false;
-            boton.style.backgroundColor = '#28a745';
-            boton.style.cursor = 'pointer';
+            estadoBotonComenzar(true);
         }
 
-        function avisoTiempoAgotado() {
-            const puntuacionActual = parseInt(document.getElementById('label-score').textContent, 10);
+        function terminarPartida({ titulo, motivo, icono }) {
+            detenerBarraTiempo();
+            const final = puntuacion;
             const palabraBuscada = palabraCorrecta;
-            guardarPuntuacion(puntuacionActual);
+            guardarPuntuacion(final);
             reiniciarJuego();
 
             Swal.fire({
-                title: '¡Tiempo Agotado!',
-                html: `<p>Se ha agotado el tiempo.</p><br><p>La palabra buscada era: <strong style="color: #4ADE80; font-size: 1.3rem;">${palabraBuscada}</strong></p><br><p>Puntuación final: <strong>${puntuacionActual}</strong></p>`,
-                icon: 'warning',
+                title: titulo,
+                html: `<p>${motivo}</p><br>
+                       <p>La palabra buscada era: <strong style="color: #4ADE80; font-size: 1.3rem;">${palabraBuscada}</strong></p><br>
+                       <p>Puntuación final: <strong>${final}</strong></p>`,
+                icon: icono,
                 confirmButtonText: 'Aceptar'
             });
-        }
-
-        function avisoLose() {
-            const puntuacionActual = parseInt(document.getElementById('label-score').textContent, 10);
-            const palabraBuscada = palabraCorrecta;
-            guardarPuntuacion(puntuacionActual);
-            reiniciarJuego();
-
-            Swal.fire({
-                title: '¡Partida Finalizada!',
-                html: `<p>Has agotado los 3 intentos para esta palabra.</p><br><p>La palabra buscada era: <strong style="color: #4ADE80; font-size: 1.3rem;">${palabraBuscada}</strong></p><br><p>Puntuación final: <strong>${puntuacionActual}</strong></p>`,
-                icon: 'error',
-                confirmButtonText: 'Aceptar'
-            });
-        }
-
-        function iniciarBarraTiempo(tiempo) {
-            const intervaloMs = 50;
-            const barra = document.getElementById('barraRelleno');
-            tiempoRestante = tiempo;
-
-            barra.style.width = '100%';
-            barra.style.backgroundColor = '#4CAF50';
-
-            if (temporizador) clearInterval(temporizador);
-
-            temporizador = setInterval(() => {
-                tiempoRestante -= intervaloMs;
-                let porcentaje = (tiempoRestante / TIEMPO_TOTAL_MS) * 100;
-
-                if (porcentaje <= 0) {
-                    porcentaje = 0;
-                    clearInterval(temporizador);
-                    temporizador = null;
-                    avisoTiempoAgotado();
-                }
-
-                if (porcentaje > 100) porcentaje = 100;
-                barra.style.width = porcentaje + '%';
-
-                if (porcentaje < 25) {
-                    barra.style.backgroundColor = '#f44336';
-                } else {
-                    barra.style.backgroundColor = '#4CAF50';
-                }
-            }, intervaloMs);
         }
 
         async function comenzarJuego() {
             solicitarPantallaCompleta();
-
-            const boton = document.getElementById('btn-comenzar');
-            boton.style.backgroundColor = '#808080';
-            boton.style.cursor = 'not-allowed';
-            boton.disabled = true;
+            estadoBotonComenzar(false);
 
             nivel = 1;
-            intentos = 3;
-            comodinesRestantes = 3;
+            intentos = INTENTOS_POR_PALABRA;
+            comodinesRestantes = COMODINES_INICIALES;
             procesandoEstado = false;
             pistaPendiente = false;
+            puntuacion = 0;
 
-            await iniciarSesionFirebase();
+            iniciarSesionFirebase();
 
-            const pantalla = document.getElementById('pantalla-respuesta');
             pantalla.classList.remove('pantalla-fallo', 'pantalla-acierto');
-            
-            document.getElementById('label-level').textContent = nivel;
-            document.getElementById('label-score').textContent = '0';
+            labelLevel.textContent = nivel;
+            labelScore.textContent = '0';
 
             actualizarInterfazComodines();
-            await generarOperacion();
-            iniciarBarraTiempo(TIEMPO_TOTAL_MS);
+            await generarPalabra();
+            iniciarBarraTiempo(nivel);
         }
 
         async function validarRespuesta() {
-            const palabraIngresada = casillasUsuario.join("");
-            if (palabraIngresada.includes("_") || !temporizador || procesandoEstado) return;
+            const intento = casillasUsuario.join("");
+            if (intento.includes("_") || !temporizador || procesandoEstado) return;
 
-            const pantalla = document.getElementById('pantalla-respuesta');
+            procesandoEstado = true;
 
-            if (palabraIngresada === palabraCorrecta) {
-                procesandoEstado = true;
+            if (intento === palabraCorrecta) {
+                // Nivel superado: se para el reloj y la barra se reinicia con 5 s más
+                detenerBarraTiempo();
+                detenerAutoPista();
                 pantalla.classList.add('pantalla-acierto');
 
-                // CÁLCULO DE PUNTOS CON PENALIZACIÓN POR LETRAS FIXADAS/REVELADAS
-                const basePuntos = 15 + (nivel - 1) * 3;
-                const letrasReveladas = casillasFijas.filter(fija => fija === true).length;
-                const penalizacionPorLetra = 4; // Puntos restados por cada letra revelada
+                const base = 15 + (nivel - 1) * 3;
+                const reveladas = casillasFijas.filter(Boolean).length;
+                const penalizacion = reveladas * 4;
+                const puntosGanados = Math.max(2, base - penalizacion);
 
-                // Se garantiza una puntuación mínima de 2 puntos por acierto[cite: 3]
-                const puntosGanados = Math.max(2, basePuntos - (letrasReveladas * penalizacionPorLetra));
-
-                const scoreLabel = document.getElementById('label-score');
-                scoreLabel.textContent = parseInt(scoreLabel.textContent, 10) + puntosGanados;
+                puntuacion += puntosGanados;
+                labelScore.textContent = puntuacion;
 
                 nivel++;
-                document.getElementById('label-level').textContent = nivel;
+                labelLevel.textContent = nivel;
+                mostrarBarraReiniciada(nivel);
 
-                // Relleno completo del tiempo al acertar la palabra
-                tiempoRestante = TIEMPO_TOTAL_MS;
-
-                const Toast = Swal.mixin({
-                    toast: true,
-                    position: 'top-end',
-                    showConfirmButton: false,
-                    timer: 1200,
-                    timerProgressBar: true
-                });
-                
-                let msjDetalle = `¡Correcto! (+${puntosGanados} pts)`;
-                if (letrasReveladas > 0) {
-                    msjDetalle += ` [ -${letrasReveladas * penalizacionPorLetra} por pistas ]`;
-                }
-
-                Toast.fire({
-                    icon: 'success',
-                    title: msjDetalle
-                });
+                let titulo = `¡Correcto! (+${puntosGanados} pts)`;
+                if (reveladas > 0) titulo += ` [ -${penalizacion} por pistas ]`;
+                Toast.fire({ icon: 'success', title: titulo, timer: 1200, timerProgressBar: true });
 
                 setTimeout(async () => {
                     pantalla.classList.remove('pantalla-acierto');
-                    await generarOperacion();
+                    await generarPalabra();
                     procesandoEstado = false;
+                    iniciarBarraTiempo(nivel);   // El reloj del nuevo nivel empieza cuando ya se ve la palabra
                 }, 1000);
+                return;
+            }
 
+            // Respuesta incorrecta (la barra NO se reinicia)
+            intentos--;
+            actualizarInterfazIntentos();
+            pantalla.classList.add('pantalla-fallo');
+
+            if (intentos > 0) {
+                Toast.fire({ icon: 'error', title: '¡Incorrecto! Vuelve a intentarlo', timer: 1500, timerProgressBar: true });
+
+                setTimeout(() => {
+                    // Si la partida terminó mientras tanto (tiempo agotado), no tocamos nada
+                    if (!temporizador) return;
+                    pantalla.classList.remove('pantalla-fallo');
+                    casillasUsuario = casillasUsuario.map((c, i) => (casillasFijas[i] ? c : "_"));
+                    actualizarPantallaRespuesta();
+                    procesandoEstado = false;
+                    if (pistaPendiente) hacerInsercionLetraPista();
+                }, 1000);
             } else {
-                intentos--;
-                actualizarInterfazIntentos();
-
-                pantalla.classList.add('pantalla-fallo');
-                procesandoEstado = true;
-
-                if (intentos > 0) {
-                    const Toast = Swal.mixin({
-                        toast: true,
-                        position: 'top-end',
-                        showConfirmButton: false,
-                        timer: 1500,
-                        timerProgressBar: true
-                    });
-                    Toast.fire({
-                        icon: 'error',
-                        title: '¡Incorrecto! Vuelve a intentarlo'
-                    });
-
-                    setTimeout(() => {
-                        pantalla.classList.remove('pantalla-fallo');
-                        
-                        // Reseteamos las letras introducidas por el usuario conservando las fijas
-                        for (let i = 0; i < casillasUsuario.length; i++) {
-                            if (!casillasFijas[i]) {
-                                casillasUsuario[i] = "_";
-                            }
-                        }
-                        actualizarPantallaRespuesta();
-                        procesandoEstado = false;
-
-                        // Si mientras escribía la respuesta errónea le correspondía una pista por tiempo, la añadimos ahora
-                        if (pistaPendiente) {
-                            hacerInsercionLetraPista();
-                        }
-                    }, 1000);
-                } else {
-                    if (temporizador) {
-                        clearInterval(temporizador);
-                        temporizador = null;
-                    }
-                    setTimeout(() => {
-                        avisoLose();
-                    }, 300);
-                }
+                detenerBarraTiempo();
+                detenerAutoPista();
+                setTimeout(() => terminarPartida({
+                    titulo: '¡Partida Finalizada!',
+                    motivo: 'Has agotado los 3 intentos para esta palabra.',
+                    icono: 'error'
+                }), 300);
             }
         }
 
-        // EVENTOS
+        /* ===== 13. EVENTOS ===== */
+        // En la app instalada (pantalla de inicio del iPad) ya va a pantalla completa: el botón sobra
+        if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) btnSalirFS.hidden = true;
+
         construirTeclado();
 
-        document.getElementById('btn-comenzar').addEventListener('click', comenzarJuego);
-        document.getElementById('btn-salir-fullscreen').addEventListener('click', salirPantallaCompleta);
-
-        for (let i = 1; i <= 3; i++) {
-            document.getElementById(`comodin-${i}`).addEventListener('click', usarComodin);
-        }
+        btnComenzar.addEventListener('click', comenzarJuego);
+        btnSalirFS.addEventListener('click', salirPantallaCompleta);
+        comodines.forEach((btn) => btn.addEventListener('click', usarComodin));
 
         document.addEventListener('keydown', (event) => {
             if (!temporizador || procesandoEstado) return;
@@ -1273,6 +1366,8 @@
             } else if (event.key === 'Backspace') {
                 borrarCaracter();
             } else if (event.key === 'Enter') {
+                // Evita que Enter "pulse" además el último botón con foco
+                event.preventDefault();
                 validarRespuesta();
             }
         });

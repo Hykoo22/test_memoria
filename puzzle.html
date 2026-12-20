@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <link rel="manifest" href="manifest.json">
+    <script defer src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Mente En Forma">
+    <meta name="theme-color" content="#0F172A">
+    <title>Puzzle - Mente En Forma</title>
+
+    <style>
+        /* CSS RESET & VARIABLES */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        :root {
+            --primary-color: #3B82F6;
+            --sidebar-bg: #1E293B;
+            --main-bg: #0F172A;
+            --cell-bg: #1E293B;
+            --cell-hover: #334155;
+            --sidebar-text: #94A3B8;
+            --text-color: #F8FAFC;
+        }
+
+        body {
+            display: flex;
+            height: 100vh;
+            height: 100dvh; /* iPad/Safari: ignora las barras del navegador */
+            background-color: var(--main-bg);
+            color: var(--text-color);
+            overflow: hidden;
+        }
+
+        /* BOTÓN COMENZAR */
+        .btn-comenzar {
+            background-color: #28a745;
+            color: #ffffff;
+            border: none;
+            border-radius: 20px;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            transition: background-color 0.3s ease;
+        }
+
+        .btn-comenzar:hover {
+            background-color: #218838;
+        }
+
+        /* BOTÓN SALIR PANTALLA COMPLETA */
+        .btn-salir-fullscreen {
+            background-color: #DC2626;
+            color: #ffffff;
+            border: none;
+            border-radius: 20px;
+            padding: 10px 18px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 6px;
+            transition: background-color 0.3s ease, opacity 0.3s ease;
+        }
+
+        .btn-salir-fullscreen:hover:not(:disabled) {
+            background-color: #B91C1C;
+        }
+
+        .btn-salir-fullscreen:disabled {
+            background-color: #475569;
+            color: #94A3B8;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        /* BARRA SUPERIOR DE TIEMPO */
+        .tiempo-barra-contenedor {
+            width: 100%;
+            height: 15px;
+            background-color: #334155;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1000;
+        }
+
+        .tiempo-barra-relleno {
+            height: 100%;
+            width: 100%;
+            background-color: #4CAF50;
+            transition: width 0.1s linear, background-color 0.5s ease;
+        }
+
+        /* BARRA LATERAL (SIDEBAR) */
+        aside {
+            width: 230px;
+            background-color: var(--sidebar-bg);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 25px;
+            color: #FFFFFF;
+        }
+
+        .brand svg {
+            width: 40px;
+            height: 40px;
+            fill: var(--primary-color);
+        }
+
+        .brand h1 {
+            font-size: 1.3rem;
+            font-weight: 700;
+        }
+
+        .menu-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: var(--sidebar-text);
+            letter-spacing: 1px;
+            margin-bottom: 15px;
+        }
+
+        /* PANEL Y TARJETAS ESTADÍSTICAS DEL MENÚ */
+        .panel-control {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .stat-card {
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 10px 14px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+
+        .stat-card:hover {
+            border-color: var(--primary-color);
+            transform: translateY(-2px);
+        }
+
+        .stat-title {
+            display: block;
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: var(--sidebar-text);
+            letter-spacing: 1.5px;
+            margin-bottom: 2px;
+        }
+
+        .stat-value {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: #FFFFFF;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .stat-value.highlight {
+            color: #4ADE80;
+        }
+
+        .stat-value.record {
+            color: #FBBF24;
+        }
+
+        /* =====================================================
+           AJUSTES PARA iPAD (se aplican por encima de lo anterior)
+           ===================================================== */
+        html {
+            -webkit-text-size-adjust: 100%;
+            overscroll-behavior: none;          /* sin rebote ni "tirar para recargar" */
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;         /* sin zoom por doble toque */
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            /* Respeta el indicador de inicio y los bordes en modo app */
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        .tiempo-barra-contenedor {
+            height: 16px;
+            top: env(safe-area-inset-top, 0px);
+        }
+
+        aside { overflow-y: auto; }
+        .brand svg { flex-shrink: 0; }          /* el logo ya no se aplasta */
+
+        /* En horizontal el tablero/juego no debe quedar pegado a la barra de tiempo */
+        @media (orientation: landscape) { main { padding-top: 24px; } }
+
+        .btn-comenzar, .btn-salir-fullscreen {
+            min-height: 48px;                   /* objetivo táctil cómodo (Apple recomienda 44 pt) */
+            font-size: 1rem;
+        }
+
+        .stat-title { font-size: 0.75rem; }
+
+        /* En pantallas táctiles el :hover se queda "pegado": se anula y se refuerza :active */
+        @media (hover: none) {
+            .stat-card:hover { transform: none; border-color: rgba(255, 255, 255, 0.1); }
+            .btn-comenzar:hover { background-color: #28a745; }
+            .btn-salir-fullscreen:hover:not(:disabled) { background-color: #DC2626; }
+        }
+        .btn-comenzar:active:not(:disabled) { background-color: #1E7E34; }
+        .btn-salir-fullscreen:active:not(:disabled) { background-color: #B91C1C; }
+
+        /* iPad en vertical: el menú pasa a una franja superior y el juego usa todo el ancho */
+        @media (orientation: portrait) and (min-width: 700px) {
+            body { flex-direction: column; }
+
+            aside {
+                width: 100%;
+                height: auto;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 22px 24px 12px;
+                flex-shrink: 0;
+            }
+
+            .brand { margin-bottom: 0; }
+            .menu-label { display: none; }
+
+            .panel-control {
+                flex-direction: row;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 10px;
+            }
+
+            .stat-card { padding: 6px 16px; min-width: 104px; }
+            .stat-value { font-size: 1.4rem; }
+
+            .btn-comenzar, .btn-salir-fullscreen {
+                width: auto;
+                margin-top: 0;
+                padding: 12px 22px;
+            }
+        }
+
+        
+        /* =====================================================
+           PUZZLE
+           ===================================================== */
+        main {
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            padding: 10px;
+            overflow: hidden;
+            background-color: var(--main-bg);
+            display: flex;
+        }
+
+        .mesa {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
+            touch-action: none;                 /* el dedo arrastra piezas, no hace scroll */
+            background-color: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        .tablero {
+            position: absolute;
+            z-index: 0;
+            display: grid;
+            grid-template-columns: repeat(var(--cols, 2), 1fr);
+            grid-template-rows: repeat(var(--rows, 2), 1fr);
+            background-color: rgba(15, 23, 42, 0.85);
+            box-shadow: 0 0 0 3px #334155;
+            border-radius: 2px;
+        }
+
+        .hueco { border: 1px dashed rgba(148, 163, 184, 0.35); }
+
+        .pieza {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: var(--ps);
+            height: var(--ps);
+            z-index: 10;
+            cursor: grab;
+            touch-action: none;
+            will-change: transform;
+            -webkit-user-drag: none;
+            background-image: var(--img);
+            background-repeat: no-repeat;
+            background-size: calc(var(--cols) * 100%) calc(var(--rows) * 100%);
+            background-position: calc(var(--c) / (var(--cols) - 1) * 100%) calc(var(--r) / (var(--rows) - 1) * 100%);
+            box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55), 0 6px 14px rgba(0, 0, 0, 0.45);
+            border-radius: 4px;
+        }
+
+        .pieza.arrastrando {
+            cursor: grabbing;
+            scale: 1.07;
+            box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.8), 0 16px 30px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Pieza en su sitio: queda pegada, sin bordes y sin poder moverse */
+        .pieza.fijada {
+            cursor: default;
+            pointer-events: none;
+            border-radius: 0;
+            box-shadow: none;
+            transition: transform 0.12s ease-out;
+            animation: encaje 0.35s ease-out;
+        }
+
+        @keyframes encaje {
+            0%   { filter: brightness(1.8); }
+            100% { filter: brightness(1); }
+        }
+
+        .modelo {
+            position: absolute;
+            z-index: 5000;
+            background-image: var(--img);
+            background-size: 100% 100%;
+            border-radius: 2px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease;
+        }
+
+        .modelo.visible { opacity: 1; }
+
+        .mensaje {
+            position: absolute;
+            inset: 0;
+            z-index: 6000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+            font-size: clamp(1.1rem, 2.4vw, 1.8rem);
+            font-weight: 600;
+            color: #94A3B8;
+            pointer-events: none;
+        }
+
+        .mensaje[hidden] { display: none; }
+
+        /* Selector de tipo de imagen y botón "Ver modelo" del menú */
+        .campo { display: flex; flex-direction: column; gap: 4px; }
+
+        .campo select {
+            width: 100%;
+            min-height: 48px;
+            padding: 0 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background-color: rgba(255, 255, 255, 0.06);
+            color: #FFFFFF;
+            font-size: 1rem;
+            font-weight: 600;
+            -webkit-user-select: auto;
+            user-select: auto;
+        }
+
+        .campo select option { color: #0F172A; }
+
+        .btn-modelo {
+            background-color: #3B82F6;
+            color: #FFFFFF;
+            border: none;
+            border-radius: 20px;
+            min-height: 48px;
+            padding: 10px 18px;
+            font-size: 1rem;
+            font-weight: bold;
+            width: 100%;
+            cursor: pointer;
+            -webkit-touch-callout: none;
+        }
+
+        .btn-modelo:active { background-color: #2563EB; }
+
+        .panel-control .stat-card { padding-top: 6px; padding-bottom: 6px; }
+
+        @media (orientation: portrait) and (min-width: 700px) {
+            .campo { min-width: 190px; }
+            .btn-modelo { width: auto; }
+        }
+    </style>
+</head>
+<body>
+    <div class="tiempo-barra-contenedor">
+        <div id="barraRelleno" class="tiempo-barra-relleno"></div>
+    </div>
+
+    <!-- BARRA LATERAL / MENÚ -->
+    <aside>
+        <div class="brand">
+            <svg viewBox="0 0 24 24">
+                <path d="M20.5,11H19V7C19,5.89 18.1,5 17,5H13V3.5A2.5,2.5 0 0,0 10.5,1A2.5,2.5 0 0,0 8,3.5V5H4A2,2 0 0,0 2,7V10.8H3.5C5,10.8 6.2,12 6.2,13.5C6.2,15 5,16.2 3.5,16.2H2V20A2,2 0 0,0 4,22H7.8V20.5C7.8,19 9,17.8 10.5,17.8C12,17.8 13.2,19 13.2,20.5V22H17A2,2 0 0,0 19,20V16H20.5A2.5,2.5 0 0,0 23,13.5A2.5,2.5 0 0,0 20.5,11Z"/>
+            </svg>
+            <h1>Puzzle</h1>
+        </div>
+
+        <span class="menu-label">Imágenes</span>
+
+        <div class="panel-control">
+            <button id="btn-comenzar" class="btn-comenzar">Comenzar</button>
+
+            <div class="stat-card">
+                <span class="stat-title">NIVEL</span>
+                <span id="label-level" class="stat-value highlight">1</span>
+            </div>
+
+            <div class="stat-card">
+                <span class="stat-title">PIEZAS</span>
+                <span id="label-piezas" class="stat-value">0/0</span>
+            </div>
+
+            <div class="stat-card">
+                <span class="stat-title">PUNTUACIÓN</span>
+                <span id="label-score" class="stat-value">0</span>
+            </div>
+
+            <div class="stat-card">
+                <span class="stat-title">MÁXIMA HISTÓRICA</span>
+                <span id="label-record" class="stat-value record">0</span>
+            </div>
+
+            <div class="campo">
+                <span class="stat-title">TIPO DE IMAGEN</span>
+                <select id="sel-imagenes">
+                    <option value="mixta">Mezcla</option>
+                    <option value="fotos">Fotos de internet</option>
+                    <option value="generadas">Generadas</option>
+                </select>
+            </div>
+
+            <button id="btn-modelo" class="btn-modelo">👁 Mantén para ver el modelo</button>
+
+            <button id="btn-salir-fullscreen" class="btn-salir-fullscreen" disabled>
+                Salir Pantalla Completa
+            </button>
+        </div>
+    </aside>
+
+    <!-- ÁREA DE JUEGO -->
+    <main>
+        <section id="mesa" class="mesa">
+            <div id="tablero" class="tablero"></div>
+            <div id="modelo" class="modelo"></div>
+            <div id="mensaje" class="mensaje"></div>
+        </section>
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        /* ===== 1. FIREBASE ===== */
+        const firebaseConfig = {
+            apiKey: "AIzaSyBIMivopA82_zR5ZG96tX6jxghv9uL9tmE",
+            authDomain: "puntuacionesminijuegos.firebaseapp.com",
+            projectId: "puntuacionesminijuegos",
+            storageBucket: "puntuacionesminijuegos.firebasestorage.app",
+            messagingSenderId: "81023769064",
+            appId: "1:81023769064:web:9194299f3d24581105ec5d"
+        };
+        const db = getFirestore(initializeApp(firebaseConfig));
+        const REF_RECORD = doc(db, "puntuaciones", "recordPuzzle");
+
+        /* ===== 2. CONFIGURACIÓN DEL JUEGO ===== */
+        const TIEMPO_BASE_MS = 60000;          // Duración del nivel 1
+        const INCREMENTO_POR_NIVEL_MS = 5000;  // +5 s por cada nivel superado
+        const INTERVALO_BARRA_MS = 50;
+        const PUNTOS_POR_PIEZA = 10;
+        const TOLERANCIA = 0.35;               // Distancia (en piezas) a la que una pieza "encaja"
+        const PAUSA_TRAS_NIVEL_MS = 1800;      // Se ve el puzzle completo antes del siguiente
+        const TIMEOUT_FOTO_MS = 8000;
+
+        // [columnas, filas] de cada nivel. A partir del último se repite el tamaño.
+        const NIVELES = [[2, 2], [3, 2], [3, 3], [4, 3], [4, 4], [5, 4], [5, 5], [6, 5], [6, 6]];
+
+        const duracionDelNivel = (nivel) => TIEMPO_BASE_MS + (nivel - 1) * INCREMENTO_POR_NIVEL_MS;
+        const configNivel = (nivel) => NIVELES[Math.min(nivel, NIVELES.length) - 1];
+
+        /* ===== 3. REFERENCIAS DEL DOM ===== */
+        const $ = (id) => document.getElementById(id);
+        const barra = $('barraRelleno');
+        const btnComenzar = $('btn-comenzar');
+        const btnSalirFS = $('btn-salir-fullscreen');
+        const btnModelo = $('btn-modelo');
+        const selImagenes = $('sel-imagenes');
+        const labelLevel = $('label-level');
+        const labelScore = $('label-score');
+        const labelRecord = $('label-record');
+        const labelPiezas = $('label-piezas');
+        const mesa = $('mesa');
+        const tablero = $('tablero');
+        const modelo = $('modelo');
+        const mensaje = $('mensaje');
+
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timerProgressBar: true
+        });
+
+        /* ===== 4. ESTADO ===== */
+        let temporizador = null;
+        let finNivelMs = 0;
+        let duracionNivelMs = TIEMPO_BASE_MS;
+        let nivel = 1;
+        let puntuacion = 0;
+        let recordLocal = 0;
+        let partidaId = 0;          // Cambia en cada partida: invalida temporizadores pendientes
+        let jugando = false;        // true = se pueden mover piezas
+        let cols = 2, filas = 2;
+        let piezas = [];
+        let colocadas = 0;
+        let disp = null;            // Disposición actual (tamaño de pieza, tablero y bandeja)
+        let zTop = 10;
+        let arrastre = null;
+        let urlBlob = null;
+
+        /* ===== 5. PANTALLA COMPLETA ===== */
+        const estaEnPantallaCompleta = () =>
+            !!(document.fullscreenElement || document.webkitFullscreenElement);
+
+        function solicitarPantallaCompleta() {
+            if (estaEnPantallaCompleta()) return;
+            const el = document.documentElement;
+            (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
+        }
+
+        function salirPantallaCompleta() {
+            if (!estaEnPantallaCompleta()) return;
+            (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+        }
+
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => {
+            document.addEventListener(ev, () => { btnSalirFS.disabled = !estaEnPantallaCompleta(); });
+        });
+
+        // En la app instalada (pantalla de inicio del iPad) ya va a pantalla completa: el botón sobra
+        if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) btnSalirFS.hidden = true;
+
+        /* ===== 6. RÉCORD (FIREBASE) ===== */
+        async function cargarRecordHistorico() {
+            try {
+                const snap = await getDoc(REF_RECORD);
+                if (snap.exists()) {
+                    recordLocal = snap.data().puntuacion || 0;
+                    labelRecord.textContent = recordLocal;
+                }
+            } catch (error) {
+                console.error("Error al cargar el récord de Firebase:", error);
+            }
+        }
+
+        async function guardarPuntuacion(nueva) {
+            if (nueva <= recordLocal) return;
+            try {
+                const snap = await getDoc(REF_RECORD);
+                const actual = snap.exists() ? (snap.data().puntuacion || 0) : 0;
+                if (nueva > actual) {
+                    await setDoc(REF_RECORD, { puntuacion: nueva });
+                    recordLocal = nueva;
+                } else {
+                    recordLocal = actual;
+                }
+                labelRecord.textContent = recordLocal;
+            } catch (error) {
+                console.error("Error al guardar en Firebase:", error);
+            }
+        }
+
+        cargarRecordHistorico();
+
+        /* ===== 7. BARRA DE TIEMPO =====
+           Cada puzzle completado: la barra se reinicia, dura 5 s más que la anterior
+           y se consume SIEMPRE a la misma velocidad (1 s por segundo real). */
+        function pintarBarra(restanteMs) {
+            const pct = Math.max(0, Math.min(100, (restanteMs / duracionNivelMs) * 100));
+            barra.style.width = pct + '%';
+            barra.style.backgroundColor = pct < 25 ? '#f44336' : '#4CAF50';
+        }
+
+        function detenerBarraTiempo() {
+            if (temporizador) clearInterval(temporizador);
+            temporizador = null;
+        }
+
+        function iniciarBarraTiempo(nivelDeJuego) {
+            detenerBarraTiempo();
+            duracionNivelMs = duracionDelNivel(nivelDeJuego);
+            finNivelMs = performance.now() + duracionNivelMs;
+            pintarBarra(duracionNivelMs);
+
+            temporizador = setInterval(() => {
+                const restante = finNivelMs - performance.now();
+                if (restante <= 0) {
+                    detenerBarraTiempo();
+                    pintarBarra(0);
+                    terminarPartida();
+                    return;
+                }
+                pintarBarra(restante);
+            }, INTERVALO_BARRA_MS);
+        }
+
+        function mostrarBarraReiniciada(nivelDeJuego) {
+            duracionNivelMs = duracionDelNivel(nivelDeJuego);
+            pintarBarra(duracionNivelMs);
+        }
+
+        /* ===== 8. IMÁGENES: FOTOS DE INTERNET O GENERADAS ===== */
+        function crearGenerador(semilla) {
+            let a = semilla >>> 0;
+            return () => {
+                a = (a + 0x6D2B79F5) | 0;
+                let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        function genPaisaje(ctx, W, H, r) {
+            const h = r() * 360;
+            const cielo = ctx.createLinearGradient(0, 0, 0, H);
+            cielo.addColorStop(0, `hsl(${h},70%,22%)`);
+            cielo.addColorStop(0.6, `hsl(${(h + 40) % 360},80%,58%)`);
+            cielo.addColorStop(1, `hsl(${(h + 60) % 360},90%,76%)`);
+            ctx.fillStyle = cielo;
+            ctx.fillRect(0, 0, W, H);
+
+            const lado = Math.max(2, W / 350);
+            for (let i = 0; i < 90; i++) {
+                ctx.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.7})`;
+                ctx.fillRect(r() * W, r() * H * 0.45, lado, lado);
+            }
+
+            const sx = W * (0.2 + r() * 0.6), sy = H * (0.3 + r() * 0.15), sr = H * (0.07 + r() * 0.06);
+            const brillo = ctx.createRadialGradient(sx, sy, sr * 0.3, sx, sy, sr * 4);
+            brillo.addColorStop(0, 'rgba(255,240,200,0.95)');
+            brillo.addColorStop(1, 'rgba(255,240,200,0)');
+            ctx.fillStyle = brillo;
+            ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = '#FFF4D6';
+            ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+
+            for (let k = 0; k < 4; k++) {
+                const base = H * (0.55 + k * 0.1), amp = H * (0.2 - k * 0.03);
+                const f1 = 2 + r() * 3, f2 = 5 + r() * 5, p1 = r() * 6.28, p2 = r() * 6.28;
+                ctx.beginPath();
+                ctx.moveTo(0, H);
+                for (let x = 0; x <= W; x += 4) {
+                    const y = base - amp * (0.55 + 0.3 * Math.sin((x / W) * f1 * Math.PI + p1) + 0.15 * Math.sin((x / W) * f2 * Math.PI + p2));
+                    ctx.lineTo(x, y);
+                }
+                ctx.lineTo(W, H);
+                ctx.closePath();
+                ctx.fillStyle = `hsl(${(h + 200 + k * 12) % 360},${38 - k * 4}%,${32 - k * 7}%)`;
+                ctx.fill();
+            }
+        }
+
+        function genFormas(ctx, W, H, r) {
+            const h = r() * 360;
+            const fondo = ctx.createLinearGradient(0, 0, W, H);
+            fondo.addColorStop(0, `hsl(${h},60%,20%)`);
+            fondo.addColorStop(1, `hsl(${(h + 70) % 360},70%,45%)`);
+            ctx.fillStyle = fondo;
+            ctx.fillRect(0, 0, W, H);
+
+            const lado = Math.min(W, H);
+            for (let i = 0; i < 55; i++) {
+                const x = r() * W, y = r() * H, t = lado * (0.04 + r() * 0.16);
+                ctx.globalAlpha = 0.35 + r() * 0.5;
+                ctx.fillStyle = `hsl(${(h + r() * 200) % 360},${60 + r() * 30}%,${40 + r() * 35}%)`;
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(r() * Math.PI);
+                ctx.beginPath();
+                const tipo = Math.floor(r() * 3);
+                if (tipo === 0) ctx.arc(0, 0, t, 0, Math.PI * 2);
+                else if (tipo === 1) ctx.rect(-t, -t * 0.7, t * 2, t * 1.4);
+                else { ctx.moveTo(0, -t); ctx.lineTo(t, t); ctx.lineTo(-t, t); ctx.closePath(); }
+                ctx.fill();
+                ctx.restore();
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function genMandala(ctx, W, H, r) {
+            ctx.fillStyle = `hsl(${r() * 360},45%,9%)`;
+            ctx.fillRect(0, 0, W, H);
+            ctx.save();
+            ctx.translate(W / 2, H / 2);
+            const R = Math.min(W, H) * 0.49, h0 = r() * 360, anillos = 7 + Math.floor(r() * 4);
+            ctx.lineWidth = Math.max(1, R / 170);
+            for (let a = anillos; a > 0; a--) {
+                const rad = R * a / anillos, n = 6 + Math.floor(r() * 10) * 2, ancho = rad * (0.22 + r() * 0.25);
+                ctx.fillStyle = `hsla(${(h0 + a * 28) % 360},80%,${32 + a * 4}%,0.78)`;
+                ctx.strokeStyle = `hsla(${(h0 + a * 28 + 180) % 360},90%,80%,0.6)`;
+                for (let i = 0; i < n; i++) {
+                    ctx.save();
+                    ctx.rotate((i * 2 * Math.PI) / n + a * 0.1);
+                    ctx.beginPath();
+                    ctx.ellipse(0, -rad * 0.6, ancho, rad * 0.4, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+            ctx.restore();
+        }
+
+        function genCiudad(ctx, W, H, r) {
+            const h = 200 + r() * 80;
+            const cielo = ctx.createLinearGradient(0, 0, 0, H);
+            cielo.addColorStop(0, `hsl(${h},60%,10%)`);
+            cielo.addColorStop(1, `hsl(${(h + 40) % 360},70%,42%)`);
+            ctx.fillStyle = cielo;
+            ctx.fillRect(0, 0, W, H);
+
+            const lx = W * (0.12 + r() * 0.76), ly = H * 0.2, lr = H * 0.07;
+            const aura = ctx.createRadialGradient(lx, ly, lr * 0.5, lx, ly, lr * 4);
+            aura.addColorStop(0, 'rgba(255,250,220,0.5)');
+            aura.addColorStop(1, 'rgba(255,250,220,0)');
+            ctx.fillStyle = aura;
+            ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = '#FDF6D8';
+            ctx.beginPath(); ctx.arc(lx, ly, lr, 0, Math.PI * 2); ctx.fill();
+
+            for (let capa = 0; capa < 3; capa++) {
+                ctx.fillStyle = `hsl(${h},${40 - capa * 8}%,${20 - capa * 6}%)`;
+                let x = 0;
+                while (x < W) {
+                    const bw = W * (0.04 + r() * 0.06);
+                    const bh = H * (0.18 + r() * 0.3 + (2 - capa) * 0.05);
+                    ctx.fillStyle = `hsl(${h},${40 - capa * 8}%,${20 - capa * 6}%)`;
+                    ctx.fillRect(x, H - bh, bw, bh);
+                    if (capa === 2) {
+                        const v = Math.max(4, W / 90);
+                        for (let wy = H - bh + v; wy < H - v * 2; wy += v * 2) {
+                            for (let wx = x + v * 0.6; wx < x + bw - v; wx += v * 1.8) {
+                                if (r() < 0.45) {
+                                    ctx.fillStyle = `rgba(255,${200 + r() * 40},${100 + r() * 60},0.9)`;
+                                    ctx.fillRect(wx, wy, v, v);
+                                }
+                            }
+                        }
+                    }
+                    x += bw + r() * W * 0.006;
+                }
+            }
+        }
+
+        async function generarImagen(W, H) {
+            const lienzo = document.createElement('canvas');
+            lienzo.width = W;
+            lienzo.height = H;
+            const ctx = lienzo.getContext('2d');
+            const r = crearGenerador(Math.floor(Math.random() * 4294967296));
+            [genPaisaje, genFormas, genMandala, genCiudad][Math.floor(r() * 4)](ctx, W, H, r);
+            const blob = await new Promise((res) => lienzo.toBlob(res, 'image/jpeg', 0.9));
+            return URL.createObjectURL(blob);
+        }
+
+        // picsum.photos devuelve la foto recortada exactamente a Ancho x Alto
+        function cargarFoto(url) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                const t = setTimeout(() => { img.src = ''; reject(new Error('timeout')); }, TIMEOUT_FOTO_MS);
+                img.onload = () => { clearTimeout(t); resolve(url); };
+                img.onerror = () => { clearTimeout(t); reject(new Error('error')); };
+                img.src = url;
+            });
+        }
+
+        async function prepararImagen(c, f) {
+            const W = Math.min(1200, c * 220);
+            const H = Math.round((W * f) / c);
+            const modo = selImagenes.value;
+            const usarFoto = modo === 'fotos' || (modo === 'mixta' && Math.random() < 0.5);
+
+            if (usarFoto) {
+                try {
+                    const semilla = Math.random().toString(36).slice(2, 10);
+                    return await cargarFoto(`https://picsum.photos/seed/${semilla}/${W}/${H}`);
+                } catch (e) {
+                    Toast.fire({ icon: 'info', title: 'No se pudo descargar la foto: se usa una imagen generada', timer: 2200 });
+                }
+            }
+            return generarImagen(W, H);
+        }
+
+        /* ===== 9. DISPOSICIÓN (tablero + bandeja) ===== */
+        // Calcula el mayor tamaño de pieza para el que caben el tablero y todas las piezas sueltas
+        function disposicion(W, H, c, f, n, modo) {
+            const pad = Math.max(8, Math.round(Math.min(W, H) * 0.02));
+            const maxPs = modo === 'h'
+                ? Math.floor(Math.min((W - pad * 3) / c, (H - pad * 2) / f))
+                : Math.floor(Math.min((W - pad * 2) / c, (H - pad * 3) / f));
+            let ultima = null;
+
+            for (let ps = Math.min(maxPs, 220); ps >= 40; ps -= 2) {
+                const bw = ps * c, bh = ps * f;
+                let bx, by, bandeja;
+                if (modo === 'h') {
+                    bx = pad;
+                    by = Math.max(pad, Math.floor((H - bh) / 2));
+                    bandeja = { x: bx + bw + pad, y: pad, w: W - (bx + bw + pad) - pad, h: H - pad * 2 };
+                } else {
+                    bx = Math.floor((W - bw) / 2);
+                    by = pad;
+                    bandeja = { x: pad, y: by + bh + pad, w: W - pad * 2, h: H - (by + bh + pad) - pad };
+                }
+                const tc = Math.max(1, Math.floor(bandeja.w / (ps * 0.95)));
+                const tr = Math.max(1, Math.floor(bandeja.h / (ps * 0.95)));
+                ultima = { ps, bx, by, bw, bh, bandeja, tc, tr, modo };
+                if (bandeja.w >= ps * 0.95 && bandeja.h >= ps * 0.95 && tc * tr >= n) return ultima;
+            }
+            return ultima || { ps: 40, bx: pad, by: pad, bw: 40 * c, bh: 40 * f, bandeja: { x: pad, y: pad, w: W - pad * 2, h: H - pad * 2 }, tc: 1, tr: 1, modo };
+        }
+
+        const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
+
+        function colocar(p, x, y) {
+            p.x = x;
+            p.y = y;
+            p.el.style.transform = `translate(${x}px, ${y}px)`;
+        }
+
+        function esparcirPiezasSueltas() {
+            const { ps, bandeja, tc, tr } = disp;
+            const W = mesa.clientWidth, H = mesa.clientHeight;
+            const sueltas = piezas.filter((p) => !p.fijada);
+            const celdas = Array.from({ length: tc * tr }, (_, i) => i);
+            for (let i = celdas.length - 1; i > 0; i--) {         // Barajar
+                const j = Math.floor(Math.random() * (i + 1));
+                [celdas[i], celdas[j]] = [celdas[j], celdas[i]];
+            }
+            const cw = bandeja.w / tc, ch = bandeja.h / tr;
+            sueltas.forEach((p, k) => {
+                const celda = celdas[k % celdas.length];
+                const jx = (Math.random() - 0.5) * Math.max(0, cw - ps) * 0.8 + (Math.random() - 0.5) * ps * 0.1;
+                const jy = (Math.random() - 0.5) * Math.max(0, ch - ps) * 0.8 + (Math.random() - 0.5) * ps * 0.1;
+                const x = bandeja.x + (celda % tc) * cw + (cw - ps) / 2 + jx;
+                const y = bandeja.y + Math.floor(celda / tc) * ch + (ch - ps) / 2 + jy;
+                colocar(p, limitar(x, 0, W - ps), limitar(y, 0, H - ps));
+                p.nx = p.x / W;
+                p.ny = p.y / H;
+            });
+        }
+
+        function aplicarLayout(reesparcir) {
+            const W = mesa.clientWidth, H = mesa.clientHeight;
+            if (!W || !H || piezas.length === 0) return;
+
+            const n = piezas.length;
+            const dh = disposicion(W, H, cols, filas, n, 'h');
+            const dv = disposicion(W, H, cols, filas, n, 'v');
+            const nueva = dh.ps > dv.ps ? dh : dv.ps > dh.ps ? dv : (W >= H ? dh : dv);
+            const cambioModo = !disp || disp.modo !== nueva.modo;
+            disp = nueva;
+
+            mesa.style.setProperty('--ps', disp.ps + 'px');
+            for (const el of [tablero, modelo]) {
+                el.style.left = disp.bx + 'px';
+                el.style.top = disp.by + 'px';
+                el.style.width = disp.bw + 'px';
+                el.style.height = disp.bh + 'px';
+            }
+
+            piezas.forEach((p) => {
+                if (p.fijada) colocar(p, disp.bx + p.col * disp.ps, disp.by + p.fila * disp.ps);
+            });
+
+            if (reesparcir || cambioModo) {
+                esparcirPiezasSueltas();
+            } else {
+                piezas.forEach((p) => {
+                    if (!p.fijada) colocar(p, limitar(p.nx * W, 0, W - disp.ps), limitar(p.ny * H, 0, H - disp.ps));
+                });
+            }
+        }
+
+        let layoutPendiente = false;
+        new ResizeObserver(() => {
+            if (layoutPendiente) return;
+            layoutPendiente = true;
+            requestAnimationFrame(() => { layoutPendiente = false; aplicarLayout(false); });
+        }).observe(mesa);
+
+        /* ===== 10. CONSTRUCCIÓN DEL PUZZLE ===== */
+        function limpiarMesa() {
+            piezas.forEach((p) => p.el.remove());
+            piezas = [];
+            tablero.innerHTML = '';
+            colocadas = 0;
+            disp = null;
+            arrastre = null;
+        }
+
+        function actualizarPiezasUI() {
+            labelPiezas.textContent = piezas.length ? `${colocadas}/${piezas.length}` : '0/0';
+        }
+
+        function construirPuzzle(url, c, f) {
+            limpiarMesa();
+            if (urlBlob && urlBlob !== url) URL.revokeObjectURL(urlBlob);
+            urlBlob = url.startsWith('blob:') ? url : null;
+
+            cols = c;
+            filas = f;
+            mesa.style.setProperty('--img', `url("${url}")`);
+            mesa.style.setProperty('--cols', c);
+            mesa.style.setProperty('--rows', f);
+
+            for (let i = 0; i < c * f; i++) {
+                const hueco = document.createElement('div');
+                hueco.className = 'hueco';
+                tablero.appendChild(hueco);
+            }
+
+            for (let fila = 0; fila < f; fila++) {
+                for (let col = 0; col < c; col++) {
+                    const el = document.createElement('div');
+                    el.className = 'pieza';
+                    el.style.setProperty('--c', col);
+                    el.style.setProperty('--r', fila);
+                    el.dataset.i = piezas.length;
+                    mesa.appendChild(el);
+                    piezas.push({ el, fila, col, x: 0, y: 0, nx: 0, ny: 0, fijada: false });
+                }
+            }
+
+            actualizarPiezasUI();
+            aplicarLayout(true);
+        }
+
+        /* ===== 11. ARRASTRAR Y ENCAJAR ===== */
+        function iniciarArrastre(e) {
+            if (!jugando || arrastre) return;
+            const el = e.target.closest('.pieza');
+            if (!el) return;
+            const p = piezas[Number(el.dataset.i)];
+            if (!p || p.fijada) return;
+
+            e.preventDefault();
+            el.setPointerCapture(e.pointerId);
+            const rect = mesa.getBoundingClientRect();
+            arrastre = { p, id: e.pointerId, rect, dx: e.clientX - rect.left - p.x, dy: e.clientY - rect.top - p.y };
+            el.style.zIndex = ++zTop;
+            el.classList.add('arrastrando');
+        }
+
+        function moverArrastre(e) {
+            if (!arrastre || e.pointerId !== arrastre.id) return;
+            const { p, rect, dx, dy } = arrastre;
+            const x = limitar(e.clientX - rect.left - dx, 0, mesa.clientWidth - disp.ps);
+            const y = limitar(e.clientY - rect.top - dy, 0, mesa.clientHeight - disp.ps);
+            colocar(p, x, y);
+        }
+
+        function soltarArrastre(e) {
+            if (!arrastre || e.pointerId !== arrastre.id) return;
+            const { p } = arrastre;
+            arrastre = null;
+            p.el.classList.remove('arrastrando');
+
+            const objetivoX = disp.bx + p.col * disp.ps;
+            const objetivoY = disp.by + p.fila * disp.ps;
+            if (Math.hypot(p.x - objetivoX, p.y - objetivoY) <= disp.ps * TOLERANCIA) {
+                fijarPieza(p, objetivoX, objetivoY);
+            } else {
+                p.nx = p.x / mesa.clientWidth;
+                p.ny = p.y / mesa.clientHeight;
+            }
+        }
+
+        function fijarPieza(p, x, y) {
+            p.fijada = true;
+            p.el.classList.add('fijada');
+            p.el.style.zIndex = 1;
+            colocar(p, x, y);
+
+            colocadas++;
+            puntuacion += PUNTOS_POR_PIEZA;
+            labelScore.textContent = puntuacion;
+            actualizarPiezasUI();
+
+            if (colocadas === piezas.length) nivelCompletado();
+        }
+
+        mesa.addEventListener('pointerdown', iniciarArrastre);
+        mesa.addEventListener('pointermove', moverArrastre);
+        mesa.addEventListener('pointerup', soltarArrastre);
+        mesa.addEventListener('pointercancel', soltarArrastre);
+        mesa.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        /* ===== 12. CICLO DE PARTIDA ===== */
+        function estadoBotonComenzar(habilitado) {
+            btnComenzar.disabled = !habilitado;
+            btnComenzar.style.backgroundColor = habilitado ? '#28a745' : '#808080';
+            btnComenzar.style.cursor = habilitado ? 'pointer' : 'not-allowed';
+        }
+
+        function mostrarMensaje(texto) {
+            mensaje.textContent = texto || '';
+            mensaje.hidden = !texto;
+        }
+
+        async function iniciarNivel() {
+            const id = partidaId;
+            jugando = false;
+            const [c, f] = configNivel(nivel);
+            mostrarMensaje('Preparando la imagen…');
+
+            const url = await prepararImagen(c, f);
+            if (id !== partidaId) return;           // La partida terminó mientras se cargaba
+
+            mostrarMensaje('');
+            construirPuzzle(url, c, f);
+            jugando = true;
+            iniciarBarraTiempo(nivel);              // El reloj arranca cuando ya se ven las piezas
+        }
+
+        function nivelCompletado() {
+            jugando = false;
+            const id = partidaId;
+            const bono = Math.floor(Math.max(0, finNivelMs - performance.now()) / 2000);
+            detenerBarraTiempo();
+
+            puntuacion += bono;
+            labelScore.textContent = puntuacion;
+            nivel++;
+            labelLevel.textContent = nivel;
+            mostrarBarraReiniciada(nivel);          // Barra llena y 5 s más para el siguiente puzzle
+
+            mesa.classList.add('completo');
+            Toast.fire({ icon: 'success', title: `¡Puzzle completado! +${bono} pts por tiempo`, timer: 1600 });
+
+            setTimeout(() => {
+                if (id !== partidaId) return;
+                mesa.classList.remove('completo');
+                iniciarNivel();
+            }, PAUSA_TRAS_NIVEL_MS);
+        }
+
+        function comenzarJuego() {
+            solicitarPantallaCompleta();
+            estadoBotonComenzar(false);
+            partidaId++;
+            nivel = 1;
+            puntuacion = 0;
+            labelLevel.textContent = 1;
+            labelScore.textContent = '0';
+            mesa.classList.remove('completo');
+            iniciarNivel();
+        }
+
+        function reiniciarJuego() {
+            partidaId++;
+            detenerBarraTiempo();
+            jugando = false;
+            limpiarMesa();
+            nivel = 1;
+            labelLevel.textContent = 1;
+            actualizarPiezasUI();
+            mostrarMensaje('Pulsa «Comenzar» para empezar');
+            estadoBotonComenzar(true);
+        }
+
+        function terminarPartida() {
+            detenerBarraTiempo();
+            const final = puntuacion;
+            const texto = `Has colocado ${colocadas} de ${piezas.length} piezas del puzzle.`;
+            guardarPuntuacion(final);
+            reiniciarJuego();
+            Swal.fire({
+                title: '¡Tiempo Agotado!',
+                text: `${texto} Puntuación final: ${final}`,
+                icon: 'warning',
+                confirmButtonText: 'Aceptar'
+            });
+        }
+
+        /* ===== 13. VER MODELO Y OPCIONES ===== */
+        const mostrarModelo = () => { if (jugando) modelo.classList.add('visible'); };
+        const ocultarModelo = () => modelo.classList.remove('visible');
+        btnModelo.addEventListener('pointerdown', mostrarModelo);
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btnModelo.addEventListener(ev, ocultarModelo));
+        btnModelo.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        try {
+            const guardado = localStorage.getItem('puzzle_imagenes');
+            if (guardado && [...selImagenes.options].some((o) => o.value === guardado)) selImagenes.value = guardado;
+        } catch (e) { /* almacenamiento no disponible */ }
+        selImagenes.addEventListener('change', () => {
+            try { localStorage.setItem('puzzle_imagenes', selImagenes.value); } catch (e) { /* ignorar */ }
+        });
+
+        btnComenzar.addEventListener('click', comenzarJuego);
+        btnSalirFS.addEventListener('click', salirPantallaCompleta);
+        mostrarMensaje('Pulsa «Comenzar» para empezar');
+    </script>
+</body>
+</html>

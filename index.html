@@ -1,8 +1,14 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+    <link rel="manifest" href="manifest.json">
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Mente En Forma">
+    <meta name="theme-color" content="#1E293B">
     <title>MenteEnForma - Ejercicios Mentales</title>
     <style>
         /* CSS RESET & VARIABLES */
@@ -26,6 +32,7 @@
         body {
             display: flex;
             height: 100vh;
+            height: 100dvh;
             background-color: var(--bg-color);
             color: var(--text-color);
             overflow: hidden;
@@ -194,6 +201,64 @@
                 padding: 20px;
             }
         }
+
+        /* =====================================================
+           AJUSTES PARA iPAD
+           ===================================================== */
+        html { -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        body {
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        aside { overflow-y: auto; }
+        main { -webkit-overflow-scrolling: touch; }
+
+        nav a { min-height: 52px; font-size: 1.05rem; }
+        nav a:active { background-color: var(--primary-dark); color: #FFFFFF; }
+
+        .games-grid {
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+            gap: 24px;
+        }
+
+        .game-card { padding: 28px; }
+        .game-icon { width: 64px; height: 64px; font-size: 2rem; }
+        .game-card h3 { font-size: 1.25rem; }
+        .game-card p { font-size: 1rem; }
+        .game-card:active { transform: scale(0.98); }
+
+        @media (hover: none) {
+            .game-card:hover { transform: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+            nav a:hover:not(.active) { background-color: transparent; color: var(--sidebar-text); }
+        }
+
+        /* iPad en vertical: menú en franja superior */
+        @media (orientation: portrait) and (min-width: 700px) {
+            body { flex-direction: column; }
+
+            aside {
+                width: 100%;
+                height: auto;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 16px 28px;
+                flex-shrink: 0;
+            }
+
+            .brand { margin-bottom: 0; }
+            .menu-label { display: none; }
+            nav ul { display: flex; gap: 10px; overflow-x: visible; }
+            nav li { margin-bottom: 0; }
+            main { padding: 32px 28px; }
+        }
     </style>
 </head>
 <body>
@@ -214,6 +279,7 @@
                 <li><a href="calculos.html">⚡ Cálculo Rápido</a></li>
                 <!-- <li><a href="#">🎯 Atención / Stroop</a></li>-->
                 <li><a href="palabras.html">🔤 Palabras desordenadas</a></li>
+                <li><a href="puzzle.html">🖼️ Puzzle</a></li>
             </ul>
         </nav>
     </aside>
@@ -253,6 +319,12 @@
                 <div class="game-icon">🔤</div>
                 <h3>Palabras desordenadas</h3>
                 <p>Ordena las letras para formar la palabra</p>
+            </a>
+
+            <a href="puzzle.html" class="game-card">
+                <div class="game-icon">🖼️</div>
+                <h3>Puzzle</h3>
+                <p>Arrastra las piezas de una imagen hasta su sitio: las que encajan se quedan fijas.</p>
             </a>
 
         </section>

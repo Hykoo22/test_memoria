@@ -2,9 +2,14 @@
 <html lang="es">
 <head>
     <link rel="manifest" href="manifest.json">
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Mente En Forma">
+    <meta name="theme-color" content="#0F172A">
     <title>Cálculo Mental - Mente En Forma</title>
   
     <style>
@@ -32,6 +37,7 @@
         body {
             display: flex;
             height: 100vh;
+            height: 100dvh; /* iPad/Safari: ignora las barras del navegador */
             background-color: var(--main-bg);
             color: var(--text-color);
             overflow: hidden;
@@ -527,6 +533,135 @@
                 font-size: 2.2rem;
             }
         }
+
+        /* =====================================================
+           AJUSTES PARA iPAD (se aplican por encima de lo anterior)
+           ===================================================== */
+        html {
+            -webkit-text-size-adjust: 100%;
+            overscroll-behavior: none;          /* sin rebote ni "tirar para recargar" */
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;         /* sin zoom por doble toque */
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            /* Respeta el indicador de inicio y los bordes en modo app */
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        .tiempo-barra-contenedor {
+            height: 16px;
+            top: env(safe-area-inset-top, 0px);
+        }
+
+        aside { overflow-y: auto; }
+        .brand svg { flex-shrink: 0; }          /* el logo ya no se aplasta */
+
+        /* En horizontal el tablero/juego no debe quedar pegado a la barra de tiempo */
+        @media (orientation: landscape) { main { padding-top: 24px; } }
+
+        .btn-comenzar, .btn-salir-fullscreen {
+            min-height: 48px;                   /* objetivo táctil cómodo (Apple recomienda 44 pt) */
+            font-size: 1rem;
+        }
+
+        .stat-title { font-size: 0.75rem; }
+
+        /* En pantallas táctiles el :hover se queda "pegado": se anula y se refuerza :active */
+        @media (hover: none) {
+            .stat-card:hover { transform: none; border-color: rgba(255, 255, 255, 0.1); }
+            .btn-comenzar:hover { background-color: #28a745; }
+            .btn-salir-fullscreen:hover:not(:disabled) { background-color: #DC2626; }
+        }
+        .btn-comenzar:active:not(:disabled) { background-color: #1E7E34; }
+        .btn-salir-fullscreen:active:not(:disabled) { background-color: #B91C1C; }
+
+        /* iPad en vertical: el menú pasa a una franja superior y el juego usa todo el ancho */
+        @media (orientation: portrait) and (min-width: 700px) {
+            body { flex-direction: column; }
+
+            aside {
+                width: 100%;
+                height: auto;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 22px 24px 12px;
+                flex-shrink: 0;
+            }
+
+            .brand { margin-bottom: 0; }
+            .menu-label { display: none; }
+
+            .panel-control {
+                flex-direction: row;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 10px;
+            }
+
+            .stat-card { padding: 6px 16px; min-width: 104px; }
+            .stat-value { font-size: 1.4rem; }
+
+            .btn-comenzar, .btn-salir-fullscreen {
+                width: auto;
+                margin-top: 0;
+                padding: 12px 22px;
+            }
+        }
+
+        /* ---- Cálculo: operación grande y teclado amplio ---- */
+        header { display: none; }                    /* estaba vacío y restaba altura */
+
+        .game-container {
+            flex: 1;
+            height: auto;
+            min-height: 0;
+        }
+
+        .columna-juego { min-height: 0; }
+        .columna-juego.derecha { max-width: 520px; }
+
+        .intentos-contenedor-exterior { height: 56px; }
+        .corazon { font-size: 1.8rem; }
+
+        .operacion-vertical, .division-galera { font-size: clamp(4rem, 12vmin, 9rem); }
+
+        .pantalla-respuesta {
+            height: clamp(72px, 10dvh, 112px);
+            font-size: clamp(2.6rem, 6dvh, 4rem);
+        }
+
+        .teclado-grid { gap: 12px; }
+
+        .btn-key {
+            font-size: clamp(1.8rem, 4.2dvh, 2.8rem);
+            border-radius: 14px;
+        }
+
+        .btn-key:active { background-color: var(--cell-hover); transform: scale(0.95); }
+        .btn-borrar:active { background-color: #B45309; }
+        .btn-validar:active { background-color: #15803D; }
+
+        @media (hover: none) {
+            .btn-key:hover { background-color: var(--cell-bg); transform: none; border-color: #334155; }
+            .btn-borrar:hover { background-color: #D97706; }
+            .btn-validar:hover { background-color: #16A34A; }
+        }
+
+        @media (orientation: portrait) and (min-width: 700px) {
+            .game-container { flex-direction: column; gap: 16px; padding: 14px; }
+            .columna-juego { flex: 1 1 0; height: auto; }
+            .columna-juego.derecha { flex: 1.5 1 0; max-width: 100%; }
+        }
     </style>
 </head>
 <body>
@@ -629,7 +764,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
-        // 1. Configuración de Firebase
+        /* ===== 1. FIREBASE ===== */
         const firebaseConfig = {
             apiKey: "AIzaSyBIMivopA82_zR5ZG96tX6jxghv9uL9tmE",
             authDomain: "puntuacionesminijuegos.firebaseapp.com",
@@ -638,88 +773,86 @@
             messagingSenderId: "81023769064",
             appId: "1:81023769064:web:9194299f3d24581105ec5d"
         };
+        const db = getFirestore(initializeApp(firebaseConfig));
+        const REF_RECORD = doc(db, "puntuaciones", "recordCalculos");
 
-        const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
+        /* ===== 2. CONFIGURACIÓN DEL JUEGO ===== */
+        const TIEMPO_BASE_MS = 25000;          // Tiempo para cada operación (la barra se reinicia en cada acierto)
+        const INCREMENTO_POR_NIVEL_MS = 0;     // Sin aumento de tiempo entre operaciones (pon 5000 para +5 s por nivel)
+        const INTENTOS_INICIALES = 3;
+        const INTERVALO_BARRA_MS = 50;
 
-        // 2. Variables del estado del juego
+        const duracionDelNivel = (nivel) => TIEMPO_BASE_MS + (nivel - 1) * INCREMENTO_POR_NIVEL_MS;
+
+        /* ===== 3. REFERENCIAS DEL DOM ===== */
+        const $ = (id) => document.getElementById(id);
+        const barra = $('barraRelleno');
+        const btnComenzar = $('btn-comenzar');
+        const btnSalirFS = $('btn-salir-fullscreen');
+        const labelLevel = $('label-level');
+        const labelScore = $('label-score');
+        const labelRecord = $('label-record');
+        const labelOperacion = $('label-operacion');
+        const pantalla = $('pantalla-respuesta');
+        const corazones = [1, 2, 3].map((i) => $(`corazon-${i}`));
+
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timerProgressBar: true
+        });
+
+        /* ===== 4. ESTADO ===== */
         let temporizador = null;
-        let tiempoRestante = 0;
-        const TIEMPO_TOTAL_MS = 25000;
+        let finNivelMs = 0;
+        let duracionNivelMs = TIEMPO_BASE_MS;
         let nivel = 1;
-        let intentos = 3;
+        let intentos = INTENTOS_INICIALES;
+        let puntuacion = 0;
+        let recordLocal = 0;
         let resultadoCorrecto = 0;
         let entradaUsuario = "";
         let procesandoFallo = false;
 
-        // 3. Control de Pantalla Completa
-        function estaEnPantallaCompleta() {
-            return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
-        }
-
-        function solicitarPantallaCompleta() {
-            const elem = document.documentElement;
-            if (!estaEnPantallaCompleta()) {
-                if (elem.requestFullscreen) {
-                    elem.requestFullscreen().catch(err => console.log(err));
-                } else if (elem.webkitRequestFullscreen) {
-                    elem.webkitRequestFullscreen();
-                } else if (elem.msRequestFullscreen) {
-                    elem.msRequestFullscreen();
-                }
-            }
-        }
+        /* ===== 5. PANTALLA COMPLETA ===== */
+        const estaEnPantallaCompleta = () =>
+            !!(document.fullscreenElement || document.webkitFullscreenElement);
 
         function salirPantallaCompleta() {
-            if (estaEnPantallaCompleta()) {
-                if (document.exitFullscreen) {
-                    document.exitFullscreen();
-                } else if (document.webkitExitFullscreen) {
-                    document.webkitExitFullscreen();
-                } else if (document.msExitFullscreen) {
-                    document.msExitFullscreen();
-                }
-            }
+            if (!estaEnPantallaCompleta()) return;
+            (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
         }
 
-        function actualizarEstadoBotonFullscreen() {
-            const btnSalir = document.getElementById('btn-salir-fullscreen');
-            btnSalir.disabled = !estaEnPantallaCompleta();
-        }
-
-        ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(event => {
-            document.addEventListener(event, actualizarEstadoBotonFullscreen);
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => {
+            document.addEventListener(ev, () => { btnSalirFS.disabled = !estaEnPantallaCompleta(); });
         });
 
-        // 4. Funciones de Firebase
+        /* ===== 6. RÉCORD (FIREBASE) ===== */
         async function cargarRecordHistorico() {
             try {
-                const docRef = doc(db, "puntuaciones", "recordCalculos");
-                const docSnap = await getDoc(docRef);
-
-                if (docSnap.exists()) {
-                    const record = docSnap.data().puntuacion || 0;
-                    document.getElementById('label-record').textContent = record;
+                const snap = await getDoc(REF_RECORD);
+                if (snap.exists()) {
+                    recordLocal = snap.data().puntuacion || 0;
+                    labelRecord.textContent = recordLocal;
                 }
             } catch (error) {
                 console.error("Error al cargar el récord de Firebase:", error);
             }
         }
 
-        async function guardarPuntuacion(nuevaPuntuacion) {
+        async function guardarPuntuacion(nueva) {
+            if (nueva <= recordLocal) return; // No supera el récord conocido: sin llamadas a la red
             try {
-                const docRef = doc(db, "puntuaciones", "recordCalculos");
-                const docSnap = await getDoc(docRef);
-
-                let actual = 0;
-                if (docSnap.exists()) {
-                    actual = docSnap.data().puntuacion || 0;
+                const snap = await getDoc(REF_RECORD);
+                const actual = snap.exists() ? (snap.data().puntuacion || 0) : 0;
+                if (nueva > actual) {
+                    await setDoc(REF_RECORD, { puntuacion: nueva });
+                    recordLocal = nueva;
+                } else {
+                    recordLocal = actual;
                 }
-
-                if (nuevaPuntuacion > actual) {
-                    await setDoc(docRef, { puntuacion: nuevaPuntuacion });
-                    document.getElementById('label-record').textContent = nuevaPuntuacion;
-                }
+                labelRecord.textContent = recordLocal;
             } catch (error) {
                 console.error("Error al guardar en Firebase:", error);
             }
@@ -727,226 +860,170 @@
 
         cargarRecordHistorico();
 
-        // 5. Actualización visual de Intentos
-        function actualizarInterfazIntentos() {
-            const corazon1 = document.getElementById('corazon-1');
-            const corazon2 = document.getElementById('corazon-2');
-            const corazon3 = document.getElementById('corazon-3');
-
-            if (intentos === 3) {
-                corazon1.className = "corazon activo";
-                corazon2.className = "corazon activo";
-                corazon3.className = "corazon activo";
-            } else if (intentos === 2) {
-                corazon1.className = "corazon activo";
-                corazon2.className = "corazon activo";
-                corazon3.className = "corazon inactivo";
-            } else if (intentos === 1) {
-                corazon1.className = "corazon activo";
-                corazon2.className = "corazon inactivo";
-                corazon3.className = "corazon inactivo";
-            } else {
-                corazon1.className = "corazon inactivo";
-                corazon2.className = "corazon inactivo";
-                corazon3.className = "corazon inactivo";
-            }
+        /* ===== 7. BARRA DE TIEMPO =====
+           Cada operación acertada: la barra se reinicia con el mismo tiempo (TIEMPO_BASE_MS)
+           y se consume SIEMPRE a la misma velocidad (1 s por segundo real). */
+        function pintarBarra(restanteMs) {
+            const pct = Math.max(0, Math.min(100, (restanteMs / duracionNivelMs) * 100));
+            barra.style.width = pct + '%';
+            barra.style.backgroundColor = pct < 25 ? '#f44336' : '#4CAF50';
         }
 
-        // 6. Generador de operaciones
+        function detenerBarraTiempo() {
+            if (temporizador) clearInterval(temporizador);
+            temporizador = null;
+        }
+
+        function iniciarBarraTiempo(nivelDeJuego) {
+            detenerBarraTiempo();
+            duracionNivelMs = duracionDelNivel(nivelDeJuego);
+            finNivelMs = performance.now() + duracionNivelMs;
+            pintarBarra(duracionNivelMs);
+
+            temporizador = setInterval(() => {
+                const restante = finNivelMs - performance.now();
+                if (restante <= 0) {
+                    detenerBarraTiempo();
+                    pintarBarra(0);
+                    terminarPartida({
+                        titulo: '¡Tiempo Agotado!',
+                        texto: 'Se ha terminado el tiempo.',
+                        icono: 'warning'
+                    });
+                    return;
+                }
+                pintarBarra(restante);
+            }, INTERVALO_BARRA_MS);
+        }
+
+        /* ===== 8. INTERFAZ ===== */
+        function actualizarInterfazIntentos() {
+            corazones.forEach((c, i) => {
+                c.className = i < intentos ? "corazon activo" : "corazon inactivo";
+            });
+        }
+
+        function actualizarPantallaRespuesta() {
+            pantalla.textContent = entradaUsuario;
+        }
+
+        const htmlOperacionVertical = (num1, simbolo, num2) => `
+            <div class="operacion-vertical">
+                <div>${num1}</div>
+                <div class="operacion-fila-inferior">
+                    <span class="operador-simbolo">${simbolo}</span>
+                    <span>${num2}</span>
+                </div>
+            </div>`;
+
+        const htmlDivision = (dividendo, divisor) => `
+            <div class="division-galera">
+                <span class="division-dividendo">${dividendo}</span>
+                <span class="division-divisor">${divisor}</span>
+            </div>`;
+
+        const aleatorio = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+        function estadoBotonComenzar(habilitado) {
+            btnComenzar.disabled = !habilitado;
+            btnComenzar.style.backgroundColor = habilitado ? '#28a745' : '#808080';
+            btnComenzar.style.cursor = habilitado ? 'pointer' : 'not-allowed';
+        }
+
+        /* ===== 9. GENERADOR DE OPERACIONES ===== */
         function generarOperacion() {
-            let num1, num2, operador;
+            const operadores = ["+"];
+            if (nivel >= 2) operadores.push("-");
+            if (nivel >= 3) operadores.push("×");
+            if (nivel >= 4) operadores.push("÷");
 
-            let operadoresPermitidos = ["+"];
-            if (nivel >= 2) operadoresPermitidos.push("-");
-            if (nivel >= 3) operadoresPermitidos.push("×");
-            if (nivel >= 4) operadoresPermitidos.push("÷");
-
-            operador = operadoresPermitidos[Math.floor(Math.random() * operadoresPermitidos.length)];
-
-            const contOperacion = document.getElementById('label-operacion');
+            const operador = operadores[Math.floor(Math.random() * operadores.length)];
+            const maxSumaResta = Math.min(10 + nivel * 5, 99);
+            let num1, num2;
 
             if (operador === "+") {
-                const max = Math.min(10 + nivel * 5, 99);
-                let a = Math.floor(Math.random() * max) + 1;
-                let b = Math.floor(Math.random() * max) + 1;
+                const a = aleatorio(1, maxSumaResta);
+                const b = aleatorio(1, maxSumaResta);
                 num1 = Math.max(a, b);
                 num2 = Math.min(a, b);
                 resultadoCorrecto = num1 + num2;
             } else if (operador === "-") {
-                const max = Math.min(10 + nivel * 5, 99);
-                let a = Math.floor(Math.random() * max) + 5;
-                let b = Math.floor(Math.random() * a) + 1;
+                const a = aleatorio(5, maxSumaResta + 4);
+                const b = aleatorio(1, a);
                 num1 = Math.max(a, b);
                 num2 = Math.min(a, b);
                 resultadoCorrecto = num1 - num2;
             } else if (operador === "×") {
-                let a = Math.floor(Math.random() * 8) + 2;
-                const maxNum2 = Math.floor(99 / a);
-                let b = Math.floor(Math.random() * (maxNum2 - 1)) + 2;
+                const a = aleatorio(2, 9);
+                const b = aleatorio(2, Math.floor(99 / a));
                 num1 = Math.max(a, b);
                 num2 = Math.min(a, b);
                 resultadoCorrecto = num1 * num2;
-            } else if (operador === "÷") {
-                resultadoCorrecto = Math.floor(Math.random() * 15) + 2;
-                num2 = Math.floor(Math.random() * 8) + 2; // Divisor
-                num1 = resultadoCorrecto * num2; // Dividendo (mayor)
+            } else {
+                resultadoCorrecto = aleatorio(2, 16);
+                num2 = aleatorio(2, 9);              // Divisor
+                num1 = resultadoCorrecto * num2;     // Dividendo
             }
 
-            // Renderizado visual
-            if (operador === "÷") {
-                // Formato: dividendo a la izquierda, divisor a la derecha rodeado con bordes a la izquierda y abajo
-                contOperacion.innerHTML = `
-                    <div class="division-galera">
-                        <span class="division-dividendo">${num1}</span>
-                        <span class="division-divisor">${num2}</span>
-                    </div>
-                `;
-            } else {
-                // Formato vertical (+, -, x)
-                contOperacion.innerHTML = `
-                    <div class="operacion-vertical">
-                        <div>${num1}</div>
-                        <div class="operacion-fila-inferior">
-                            <span class="operador-simbolo">${operador}</span>
-                            <span>${num2}</span>
-                        </div>
-                    </div>
-                `;
-            }
+            labelOperacion.innerHTML = operador === "÷"
+                ? htmlDivision(num1, num2)
+                : htmlOperacionVertical(num1, operador, num2);
 
             entradaUsuario = "";
             actualizarPantallaRespuesta();
         }
 
-        function actualizarPantallaRespuesta() {
-            document.getElementById('pantalla-respuesta').textContent = entradaUsuario;
+        /* ===== 10. CICLO DE PARTIDA ===== */
+        function comenzarJuego() {
+            estadoBotonComenzar(false);
+
+            nivel = 1;
+            intentos = INTENTOS_INICIALES;
+            puntuacion = 0;
+            procesandoFallo = false;
+
+            pantalla.classList.remove('pantalla-fallo');
+            actualizarInterfazIntentos();
+            labelLevel.textContent = nivel;
+            labelScore.textContent = '0';
+
+            generarOperacion();
+            iniciarBarraTiempo(nivel);
         }
 
         function reiniciarJuego() {
-            if (temporizador) {
-                clearInterval(temporizador);
-                temporizador = null;
-            }
-            tiempoRestante = 0;
+            detenerBarraTiempo();
             nivel = 1;
-            intentos = 3;
+            intentos = INTENTOS_INICIALES;
             procesandoFallo = false;
-            
-            const pantalla = document.getElementById('pantalla-respuesta');
+
             pantalla.classList.remove('pantalla-fallo');
-
             actualizarInterfazIntentos();
-
-            document.getElementById('label-level').textContent = nivel;
-            document.getElementById('label-operacion').innerHTML = `
-                <div class="operacion-vertical">
-                    <div>?</div>
-                    <div class="operacion-fila-inferior">
-                        <span class="operador-simbolo">+</span>
-                        <span>?</span>
-                    </div>
-                </div>
-            `;
+            labelLevel.textContent = nivel;
+            labelOperacion.innerHTML = htmlOperacionVertical("?", "+", "?");
             entradaUsuario = "";
             actualizarPantallaRespuesta();
-
-            const boton = document.getElementById('btn-comenzar');
-            boton.disabled = false;
-            boton.style.backgroundColor = '#28a745';
-            boton.style.cursor = 'pointer';
+            estadoBotonComenzar(true);
         }
 
-        // 7. Avisos y alertas
-        function avisoTiempoAgotado() {
-            const puntuacionActual = parseInt(document.getElementById('label-score').textContent, 10);
-            guardarPuntuacion(puntuacionActual);
-
+        function terminarPartida({ titulo, texto, icono }) {
+            detenerBarraTiempo();
+            const final = puntuacion;
+            guardarPuntuacion(final);
             reiniciarJuego();
-
             Swal.fire({
-                title: '¡Tiempo Agotado!',
-                text: `Se ha terminado el tiempo. Puntuación final: ${puntuacionActual}`,
-                icon: 'warning',
+                title: titulo,
+                text: `${texto} Puntuación final: ${final}`,
+                icon: icono,
                 confirmButtonText: 'Aceptar'
             });
         }
 
-        function avisoLose() {
-            const puntuacionActual = parseInt(document.getElementById('label-score').textContent, 10);
-            guardarPuntuacion(puntuacionActual);
-
-            reiniciarJuego();
-
-            Swal.fire({
-                title: '¡Partida Finalizada!',
-                text: `Te has quedado sin intentos. Puntuación final: ${puntuacionActual}`,
-                icon: 'error',
-                confirmButtonText: 'Aceptar'
-            });
-        }
-
-        // 8. Control de la barra de tiempo
-        function iniciarBarraTiempo(tiempo) {
-            const intervaloMs = 50;
-            const barra = document.getElementById('barraRelleno');
-            tiempoRestante = tiempo;
-
-            barra.style.width = '100%';
-            barra.style.backgroundColor = '#4CAF50';
-
-            if (temporizador) clearInterval(temporizador);
-
-            temporizador = setInterval(() => {
-                tiempoRestante -= intervaloMs;
-                let porcentaje = (tiempoRestante / TIEMPO_TOTAL_MS) * 100;
-
-                if (porcentaje <= 0) {
-                    porcentaje = 0;
-                    clearInterval(temporizador);
-                    temporizador = null;
-                    avisoTiempoAgotado();
-                }
-
-                if (porcentaje > 100) porcentaje = 100;
-
-                barra.style.width = porcentaje + '%';
-
-                if (porcentaje < 25) {
-                    barra.style.backgroundColor = '#f44336';
-                } else {
-                    barra.style.backgroundColor = '#4CAF50';
-                }
-            }, intervaloMs);
-        }
-
-        // 9. Iniciar Partida
-        function comenzarJuego() {
-            const boton = document.getElementById('btn-comenzar');
-            boton.style.backgroundColor = '#808080';
-            boton.style.cursor = 'not-allowed';
-            boton.disabled = true;
-
-            nivel = 1;
-            intentos = 3;
-            procesandoFallo = false;
-            
-            document.getElementById('pantalla-respuesta').classList.remove('pantalla-fallo');
-            actualizarInterfazIntentos();
-
-            document.getElementById('label-level').textContent = nivel;
-            document.getElementById('label-score').textContent = '0';
-
-            generarOperacion();
-            iniciarBarraTiempo(TIEMPO_TOTAL_MS);
-        }
-
-        // 10. Lógica del Teclado y Validación
+        /* ===== 11. TECLADO Y VALIDACIÓN ===== */
         function agregarNumero(num) {
-            if (procesandoFallo) return;
-            if (entradaUsuario.length < 6) {
-                entradaUsuario += num;
-                actualizarPantallaRespuesta();
-            }
+            if (procesandoFallo || entradaUsuario.length >= 6) return;
+            entradaUsuario += num;
+            actualizarPantallaRespuesta();
         }
 
         function borrarCaracter() {
@@ -958,82 +1035,66 @@
         function validarRespuesta() {
             if (entradaUsuario === "" || !temporizador || procesandoFallo) return;
 
-            const respuestaNum = parseInt(entradaUsuario, 10);
-
-            if (respuestaNum === resultadoCorrecto) {
+            if (parseInt(entradaUsuario, 10) === resultadoCorrecto) {
                 const puntosGanados = 10 + (nivel - 1) * 2;
-                const scoreLabel = document.getElementById('label-score');
-                scoreLabel.textContent = parseInt(scoreLabel.textContent, 10) + puntosGanados;
+                puntuacion += puntosGanados;
+                labelScore.textContent = puntuacion;
 
                 nivel++;
-                document.getElementById('label-level').textContent = nivel;
+                labelLevel.textContent = nivel;
 
-                // Bonificación de tiempo (+4 seg)
-                tiempoRestante += 4000;
-                if (tiempoRestante > TIEMPO_TOTAL_MS) tiempoRestante = TIEMPO_TOTAL_MS;
-
-                const Toast = Swal.mixin({
-                    toast: true,
-                    position: 'top-end',
-                    showConfirmButton: false,
-                    timer: 1000,
-                    timerProgressBar: true
-                });
                 Toast.fire({
                     icon: 'success',
-                    title: `¡Correcto! (+${puntosGanados} pts)`
+                    title: `¡Correcto! (+${puntosGanados} pts)`,
+                    timer: 1000
                 });
 
                 generarOperacion();
+                iniciarBarraTiempo(nivel); // Barra reiniciada con el mismo tiempo
+                return;
+            }
+
+            // Respuesta incorrecta: se pierde un intento (la barra NO se reinicia)
+            intentos--;
+            actualizarInterfazIntentos();
+            pantalla.classList.add('pantalla-fallo');
+            procesandoFallo = true;
+
+            if (intentos > 0) {
+                Toast.fire({
+                    icon: 'error',
+                    title: `¡Incorrecto! Te quedan ${intentos} intentos`,
+                    timer: 1500
+                });
+
+                setTimeout(() => {
+                    // Si la partida terminó mientras tanto (se acabó el tiempo), no hacemos nada
+                    if (!temporizador) return;
+                    pantalla.classList.remove('pantalla-fallo');
+                    procesandoFallo = false;
+                    generarOperacion();
+                }, 1000);
             } else {
-                // Descontar vida en caso de fallo
-                intentos--;
-                actualizarInterfazIntentos();
-
-                const pantalla = document.getElementById('pantalla-respuesta');
-                pantalla.classList.add('pantalla-fallo');
-                procesandoFallo = true;
-
-                if (intentos > 0) {
-                    const Toast = Swal.mixin({
-                        toast: true,
-                        position: 'top-end',
-                        showConfirmButton: false,
-                        timer: 1500,
-                        timerProgressBar: true
-                    });
-                    Toast.fire({
-                        icon: 'error',
-                        title: `¡Incorrecto! Te quedan ${intentos} intentos`
-                    });
-
-                    setTimeout(() => {
-                        pantalla.classList.remove('pantalla-fallo');
-                        procesandoFallo = false;
-                        generarOperacion();
-                    }, 1000);
-                } else {
-                    if (temporizador) {
-                        clearInterval(temporizador);
-                        temporizador = null;
-                    }
-                    setTimeout(() => {
-                        avisoLose();
-                    }, 300);
-                }
+                detenerBarraTiempo();
+                setTimeout(() => terminarPartida({
+                    titulo: '¡Partida Finalizada!',
+                    texto: 'Te has quedado sin intentos.',
+                    icono: 'error'
+                }), 300);
             }
         }
 
-        // 11. Event Listeners
-        document.getElementById('btn-comenzar').addEventListener('click', comenzarJuego);
-        document.getElementById('btn-salir-fullscreen').addEventListener('click', salirPantallaCompleta);
-        document.getElementById('btn-borrar').addEventListener('click', borrarCaracter);
-        document.getElementById('btn-validar').addEventListener('click', validarRespuesta);
+        /* ===== 12. EVENTOS ===== */
+        btnComenzar.addEventListener('click', comenzarJuego);
+        btnSalirFS.addEventListener('click', salirPantallaCompleta);
+        // En la app instalada (pantalla de inicio del iPad) ya va a pantalla completa: el botón sobra
+        if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) btnSalirFS.hidden = true;
 
-        document.querySelectorAll('.num-key').forEach(btn => {
-            btn.addEventListener('click', () => {
-                agregarNumero(btn.getAttribute('data-val'));
-            });
+        $('btn-borrar').addEventListener('click', borrarCaracter);
+        $('btn-validar').addEventListener('click', validarRespuesta);
+
+        document.querySelectorAll('.num-key').forEach((btn) => {
+            btn.addEventListener('click', () => agregarNumero(btn.dataset.val));
         });
 
         document.addEventListener('keydown', (event) => {
@@ -1044,6 +1105,8 @@
             } else if (event.key === 'Backspace') {
                 borrarCaracter();
             } else if (event.key === 'Enter') {
+                // Evita que Enter "pulse" además el último botón con foco
+                event.preventDefault();
                 validarRespuesta();
             }
         });

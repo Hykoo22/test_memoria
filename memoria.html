@@ -2,9 +2,14 @@
 <html lang="es">
 <head>
     <link rel="manifest" href="manifest.json">
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Mente En Forma">
+    <meta name="theme-color" content="#0F172A">
     <title>Memoria Visual</title>
   
     <style>
@@ -29,6 +34,7 @@
         body {
             display: flex;
             height: 100vh;
+            height: 100dvh; /* iPad/Safari: ignora las barras del navegador */
             background-color: var(--main-bg);
             color: var(--text-color);
             overflow: hidden;
@@ -335,19 +341,129 @@
                 font-size: clamp(14px, 4vw, 24px);
             }
         }
+
+        /* =====================================================
+           AJUSTES PARA iPAD (se aplican por encima de lo anterior)
+           ===================================================== */
+        html {
+            -webkit-text-size-adjust: 100%;
+            overscroll-behavior: none;          /* sin rebote ni "tirar para recargar" */
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;         /* sin zoom por doble toque */
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            /* Respeta el indicador de inicio y los bordes en modo app */
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        .tiempo-barra-contenedor {
+            height: 16px;
+            top: env(safe-area-inset-top, 0px);
+        }
+
+        aside { overflow-y: auto; }
+        .brand svg { flex-shrink: 0; }          /* el logo ya no se aplasta */
+
+        /* En horizontal el tablero/juego no debe quedar pegado a la barra de tiempo */
+        @media (orientation: landscape) { main { padding-top: 24px; } }
+
+        .btn-comenzar, .btn-salir-fullscreen {
+            min-height: 48px;                   /* objetivo táctil cómodo (Apple recomienda 44 pt) */
+            font-size: 1rem;
+        }
+
+        .stat-title { font-size: 0.75rem; }
+
+        /* En pantallas táctiles el :hover se queda "pegado": se anula y se refuerza :active */
+        @media (hover: none) {
+            .stat-card:hover { transform: none; border-color: rgba(255, 255, 255, 0.1); }
+            .btn-comenzar:hover { background-color: #28a745; }
+            .btn-salir-fullscreen:hover:not(:disabled) { background-color: #DC2626; }
+        }
+        .btn-comenzar:active:not(:disabled) { background-color: #1E7E34; }
+        .btn-salir-fullscreen:active:not(:disabled) { background-color: #B91C1C; }
+
+        /* iPad en vertical: el menú pasa a una franja superior y el juego usa todo el ancho */
+        @media (orientation: portrait) and (min-width: 700px) {
+            body { flex-direction: column; }
+
+            aside {
+                width: 100%;
+                height: auto;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 22px 24px 12px;
+                flex-shrink: 0;
+            }
+
+            .brand { margin-bottom: 0; }
+            .menu-label { display: none; }
+
+            .panel-control {
+                flex-direction: row;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 10px;
+            }
+
+            .stat-card { padding: 6px 16px; min-width: 104px; }
+            .stat-value { font-size: 1.4rem; }
+
+            .btn-comenzar, .btn-salir-fullscreen {
+                width: auto;
+                margin-top: 0;
+                padding: 12px 22px;
+            }
+        }
+
+        /* ---- Memoria: tablero cuadrado que aprovecha todo el espacio ---- */
+        .ordena-numeros {
+            flex: 1;
+            height: auto;
+            min-height: 0;
+            width: 100%;
+        }
+
+        @supports (width: 1cqw) {
+            .ordena-numeros { container-type: size; }
+
+            #tbordena-numeros {
+                width: min(100cqw, 100cqh);
+                height: min(100cqw, 100cqh);
+                max-width: none;
+                max-height: none;
+                border-spacing: clamp(3px, 0.7cqw, 8px);
+            }
+
+            /* El número siempre cabe en su casilla (2 dígitos) en horizontal y en vertical */
+            #tbordena-numeros td { font-size: calc(min(100cqw, 100cqh) / 19); }
+        }
+
+        td:not(:empty):active {
+            background-color: var(--cell-hover);
+            transform: scale(0.93);
+        }
+
+        @media (hover: none) {
+            td:not(:empty):hover {
+                background-color: var(--cell-bg);
+                transform: none;
+                box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            }
+        }
     </style>
 </head>
 <body>
-    <dialog id="dialWin">
-        <h3>¡Atención!</h3>
-        <p>Has ganado.</p>
-        <button id="btnAceptar">Aceptar</button>
-    </dialog>
-    <dialog id="dialLose">
-        <h3>¡Atención!</h3>
-        <p>Has perdido.</p>
-        <button id="btnLAceptar">Aceptar</button>
-    </dialog>
 
     <div class="tiempo-barra-contenedor">
         <div id="barraRelleno" class="tiempo-barra-relleno"></div>
@@ -396,16 +512,7 @@
     <main>
 
         <section class="ordena-numeros">
-            <table id="tbordena-numeros">
-                <script>
-                    // Generación del tablero 10x10
-                    document.write(Array.from({length: 10}, (_, r) => 
-                        `<tr>${Array.from({length: 10}, (_, c) => 
-                            `<td id="cell-${r * 10 + c}"></td>`
-                        ).join('')}</tr>`
-                    ).join(''));
-                </script>
-            </table>
+            <table id="tbordena-numeros"></table>
         </section>
     </main>
 
@@ -414,7 +521,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
-        // 1. Configuración de Firebase
+        /* ===== 1. FIREBASE ===== */
         const firebaseConfig = {
             apiKey: "AIzaSyBIMivopA82_zR5ZG96tX6jxghv9uL9tmE",
             authDomain: "puntuacionesminijuegos.firebaseapp.com",
@@ -423,87 +530,109 @@
             messagingSenderId: "81023769064",
             appId: "1:81023769064:web:9194299f3d24581105ec5d"
         };
+        const db = getFirestore(initializeApp(firebaseConfig));
+        const REF_RECORD = doc(db, "puntuaciones", "recordGlobal");
 
-        const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
+        /* ===== 2. CONFIGURACIÓN DEL JUEGO ===== */
+        const TIEMPO_BASE_MS = 20000;          // Duración del nivel 1
+        const INCREMENTO_POR_NIVEL_MS = 5000;  // +5 s por cada nivel superado
+        const NUMEROS_INICIALES = 5;
+        const FILAS = 10;
+        const COLUMNAS = 10;
+        const INTERVALO_BARRA_MS = 50;
 
-        // 2. Variables de estado del juego
-        const enterosAleatorios = [];
-        const celdasNumeros = [];
-        let temporizador = null;
-        let tiempoRestante = 0;
-        const TIEMPO_TOTAL_MS = 20000;
-        let cantidadNumeros = 5;
+        const duracionDelNivel = (nivel) => TIEMPO_BASE_MS + (nivel - 1) * INCREMENTO_POR_NIVEL_MS;
 
-        // 3. Funciones para Pantalla Completa
-        function estaEnPantallaCompleta() {
-            return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+        /* ===== 3. REFERENCIAS DEL DOM (se buscan una sola vez) ===== */
+        const $ = (id) => document.getElementById(id);
+        const barra = $('barraRelleno');
+        const btnComenzar = $('btn-comenzar');
+        const btnSalirFS = $('btn-salir-fullscreen');
+        const labelLevel = $('label-level');
+        const labelScore = $('label-score');
+        const labelRecord = $('label-record');
+        const tabla = $('tbordena-numeros');
+
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timerProgressBar: true
+        });
+
+        // Tablero 10x10 generado con el DOM (en vez de document.write)
+        const celdas = [];
+        {
+            const tbody = document.createElement('tbody');
+            for (let f = 0; f < FILAS; f++) {
+                const tr = document.createElement('tr');
+                for (let c = 0; c < COLUMNAS; c++) {
+                    const td = document.createElement('td');
+                    celdas.push(td);
+                    tr.appendChild(td);
+                }
+                tbody.appendChild(tr);
+            }
+            tabla.appendChild(tbody);
         }
 
+        /* ===== 4. ESTADO ===== */
+        let temporizador = null;
+        let finNivelMs = 0;
+        let duracionNivelMs = TIEMPO_BASE_MS;
+        let cantidadNumeros = NUMEROS_INICIALES;
+        let puntuacion = 0;
+        let recordLocal = 0;
+        let pendientes = []; // Números que quedan por pulsar, de menor a mayor
+
+        const nivelActual = () => cantidadNumeros - NUMEROS_INICIALES + 1;
+        const puntosPorAcierto = () => 10 + (nivelActual() - 1) * 2;
+
+        /* ===== 5. PANTALLA COMPLETA ===== */
+        const estaEnPantallaCompleta = () =>
+            !!(document.fullscreenElement || document.webkitFullscreenElement);
+
         function solicitarPantallaCompleta() {
-            const elem = document.documentElement;
-            if (!estaEnPantallaCompleta()) {
-                if (elem.requestFullscreen) {
-                    elem.requestFullscreen().catch(err => console.log(err));
-                } else if (elem.webkitRequestFullscreen) {
-                    elem.webkitRequestFullscreen();
-                } else if (elem.msRequestFullscreen) {
-                    elem.msRequestFullscreen();
-                }
-            }
+            if (estaEnPantallaCompleta()) return;
+            const el = document.documentElement;
+            (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
         }
 
         function salirPantallaCompleta() {
-            if (estaEnPantallaCompleta()) {
-                if (document.exitFullscreen) {
-                    document.exitFullscreen();
-                } else if (document.webkitExitFullscreen) {
-                    document.webkitExitFullscreen();
-                } else if (document.msExitFullscreen) {
-                    document.msExitFullscreen();
-                }
-            }
+            if (!estaEnPantallaCompleta()) return;
+            (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
         }
 
-        function actualizarEstadoBotonFullscreen() {
-            const btnSalir = document.getElementById('btn-salir-fullscreen');
-            btnSalir.disabled = !estaEnPantallaCompleta();
-        }
-
-        ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(event => {
-            document.addEventListener(event, actualizarEstadoBotonFullscreen);
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => {
+            document.addEventListener(ev, () => { btnSalirFS.disabled = !estaEnPantallaCompleta(); });
         });
 
-        // 4. Funciones de Firebase
+        /* ===== 6. RÉCORD (FIREBASE) ===== */
         async function cargarRecordHistorico() {
             try {
-                const docRef = doc(db, "puntuaciones", "recordGlobal");
-                const docSnap = await getDoc(docRef);
-
-                if (docSnap.exists()) {
-                    const record = docSnap.data().puntuacion || 0;
-                    document.getElementById('label-record').textContent = record;
+                const snap = await getDoc(REF_RECORD);
+                if (snap.exists()) {
+                    recordLocal = snap.data().puntuacion || 0;
+                    labelRecord.textContent = recordLocal;
                 }
             } catch (error) {
                 console.error("Error al cargar el récord de Firebase:", error);
             }
         }
 
-        async function guardarPuntuacion(nuevaPuntuacion) {
+        async function guardarPuntuacion(nueva) {
+            // Si no supera el récord ya conocido, nos ahorramos la lectura y la escritura
+            if (nueva <= recordLocal) return;
             try {
-                const docRef = doc(db, "puntuaciones", "recordGlobal");
-                const docSnap = await getDoc(docRef);
-
-                let actual = 0;
-                if (docSnap.exists()) {
-                    actual = docSnap.data().puntuacion || 0;
+                const snap = await getDoc(REF_RECORD);
+                const actual = snap.exists() ? (snap.data().puntuacion || 0) : 0;
+                if (nueva > actual) {
+                    await setDoc(REF_RECORD, { puntuacion: nueva });
+                    recordLocal = nueva;
+                } else {
+                    recordLocal = actual;
                 }
-
-                if (nuevaPuntuacion > actual) {
-                    await setDoc(docRef, { puntuacion: nuevaPuntuacion });
-                    document.getElementById('label-record').textContent = nuevaPuntuacion;
-                    console.log("¡Nuevo récord guardado con éxito!");
-                }
+                labelRecord.textContent = recordLocal;
             } catch (error) {
                 console.error("Error al guardar en Firebase:", error);
             }
@@ -511,206 +640,154 @@
 
         cargarRecordHistorico();
 
-        // 5. Funciones de limpieza e interfaz
+        /* ===== 7. BARRA DE TIEMPO =====
+           Cada nivel: la barra se reinicia, dura 5 s más que el anterior
+           y se consume SIEMPRE a la misma velocidad (1 s por segundo real). */
+        function pintarBarra(restanteMs) {
+            const pct = Math.max(0, Math.min(100, (restanteMs / duracionNivelMs) * 100));
+            barra.style.width = pct + '%';
+            barra.style.backgroundColor = pct < 25 ? '#f44336' : '#4CAF50';
+        }
+
+        function detenerBarraTiempo() {
+            if (temporizador) clearInterval(temporizador);
+            temporizador = null;
+        }
+
+        function iniciarBarraTiempo(nivel) {
+            detenerBarraTiempo();
+            duracionNivelMs = duracionDelNivel(nivel);
+            finNivelMs = performance.now() + duracionNivelMs;
+            pintarBarra(duracionNivelMs);
+
+            temporizador = setInterval(() => {
+                // Se calcula con el reloj real: no se desfasa si el navegador ralentiza el intervalo
+                const restante = finNivelMs - performance.now();
+                if (restante <= 0) {
+                    detenerBarraTiempo();
+                    pintarBarra(0);
+                    terminarPartida({
+                        titulo: '¡Tiempo Agotado!',
+                        texto: 'Se ha terminado el tiempo de la partida.',
+                        icono: 'warning'
+                    });
+                    return;
+                }
+                pintarBarra(restante);
+            }, INTERVALO_BARRA_MS);
+        }
+
+        /* ===== 8. TABLERO Y NIVELES ===== */
         function limpiarTablero() {
-            for (let i = 0; i < 100; i++) {
-                const celda = document.getElementById(`cell-${i}`);
-                if (celda) celda.textContent = "";
+            celdas.forEach((c) => { c.textContent = ""; });
+        }
+
+        // Devuelve `cantidad` enteros distintos entre 0 y 99 (Fisher-Yates parcial)
+        function enterosUnicos(cantidad) {
+            const total = FILAS * COLUMNAS;
+            const pool = Array.from({ length: total }, (_, i) => i);
+            for (let i = 0; i < cantidad; i++) {
+                const j = i + Math.floor(Math.random() * (total - i));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
             }
+            return pool.slice(0, cantidad);
         }
 
         function actualizarNivelUI() {
-            const nivelActual = cantidadNumeros - 4;
-            document.getElementById('label-level').textContent = nivelActual;
+            labelLevel.textContent = nivelActual();
+        }
+
+        function generarNivel() {
+            limpiarTablero();
+
+            const posiciones = enterosUnicos(cantidadNumeros);
+            const valores = enterosUnicos(cantidadNumeros);
+            posiciones.forEach((pos, i) => { celdas[pos].textContent = valores[i]; });
+            pendientes = [...valores].sort((a, b) => a - b);
+
+            // Barra reiniciada: duración del nivel actual, mismo ritmo de consumo
+            iniciarBarraTiempo(nivelActual());
+        }
+
+        function estadoBotonComenzar(habilitado) {
+            btnComenzar.disabled = !habilitado;
+            btnComenzar.style.backgroundColor = habilitado ? '#28a745' : '#808080';
+            btnComenzar.style.cursor = habilitado ? 'pointer' : 'not-allowed';
+        }
+
+        function comenzarJuego() {
+            // solicitarPantallaCompleta();
+            estadoBotonComenzar(false);
+            cantidadNumeros = NUMEROS_INICIALES;
+            puntuacion = 0;
+            labelScore.textContent = '0';
+            actualizarNivelUI();
+            generarNivel();
         }
 
         function reiniciarJuego() {
-            if (temporizador) {
-                clearInterval(temporizador);
-                temporizador = null;
-            }
-            tiempoRestante = 0;
-
+            detenerBarraTiempo();
+            pendientes = [];
             limpiarTablero();
-            cantidadNumeros = 5;
+            cantidadNumeros = NUMEROS_INICIALES;
             actualizarNivelUI();
-
-            const boton = document.getElementById('btn-comenzar');
-            boton.disabled = false;
-            boton.style.backgroundColor = '#28a745';
-            boton.style.cursor = 'pointer';
+            estadoBotonComenzar(true);
         }
 
-        // 6. Avisos y alertas de fin de partida
-        function avisoTiempoAgotado() {
-            const puntuacionActual = parseInt(document.getElementById('label-score').textContent, 10);
-            guardarPuntuacion(puntuacionActual);
-
+        function terminarPartida({ titulo, texto, icono }) {
+            detenerBarraTiempo();
+            const final = puntuacion;
+            guardarPuntuacion(final);
             reiniciarJuego();
-
             Swal.fire({
-                title: '¡Tiempo Agotado!',
-                text: `Se ha terminado el tiempo de la partida. Puntuación final: ${puntuacionActual}`,
-                icon: 'warning',
+                title: titulo,
+                text: `${texto} Puntuación final: ${final}`,
+                icon: icono,
                 confirmButtonText: 'Aceptar'
             });
         }
 
-        function avisoLose(numeroCorrecto) {
-            const puntuacionActual = parseInt(document.getElementById('label-score').textContent, 10);
-            guardarPuntuacion(puntuacionActual);
+        /* ===== 9. PULSACIÓN DE CELDAS ===== */
+        function procesarCelda(celda) {
+            if (!temporizador || celda.textContent === "") return;
 
-            reiniciarJuego();
+            const valor = Number(celda.textContent);
+            const correcto = pendientes[0];
 
-            Swal.fire({
-                title: '¡Has perdido!',
-                text: `El número correcto era el ${numeroCorrecto}. Puntuación final: ${puntuacionActual}`,
-                icon: 'error',
-                confirmButtonText: 'Aceptar'
-            });
-        }
-
-        // 7. Control de la barra de tiempo
-        function iniciarBarraTiempo(tiempo) {
-            const intervaloMs = 50;
-            const barra = document.getElementById('barraRelleno');
-            tiempoRestante = tiempo;
-
-            barra.style.width = '100%';
-            barra.style.backgroundColor = '#4CAF50';
-
-            if (temporizador) clearInterval(temporizador);
-
-            temporizador = setInterval(() => {
-                const nivelActual = cantidadNumeros - 4;
-                const velocidadConsumo = intervaloMs * (1 + (nivelActual - 1) * 0.05);
-
-                tiempoRestante -= velocidadConsumo;
-                let porcentaje = (tiempoRestante / TIEMPO_TOTAL_MS) * 100;
-
-                if (porcentaje <= 0) {
-                    porcentaje = 0;
-                    clearInterval(temporizador);
-                    temporizador = null;
-                    avisoTiempoAgotado();
-                }
-
-                if (porcentaje > 100) porcentaje = 100;
-
-                barra.style.width = porcentaje + '%';
-
-                if (porcentaje < 25) {
-                    barra.style.backgroundColor = '#f44336';
-                } else {
-                    barra.style.backgroundColor = '#4CAF50';
-                }
-            }, intervaloMs);
-        }
-
-        // 8. Generar nuevo nivel
-        function rellenatabla() {
-            // solicitarPantallaCompleta();
-
-            const boton = document.getElementById('btn-comenzar');
-            boton.style.backgroundColor = '#808080';
-            boton.style.cursor = 'not-allowed';
-            boton.disabled = true;
-
-            enterosAleatorios.length = 0;
-            celdasNumeros.length = 0;
-            limpiarTablero();
-
-            const min = 0;
-            const max = 99;
-
-            while (celdasNumeros.length < cantidadNumeros) {
-                const numero = Math.floor(Math.random() * (max - min + 1)) + min;
-                if (!celdasNumeros.includes(numero)) celdasNumeros.push(numero);
+            if (valor !== correcto) {
+                terminarPartida({
+                    titulo: '¡Has perdido!',
+                    texto: `El número correcto era el ${correcto}.`,
+                    icono: 'error'
+                });
+                return;
             }
 
-            while (enterosAleatorios.length < cantidadNumeros) {
-                const numero = Math.floor(Math.random() * (max - min + 1)) + min;
-                if (!enterosAleatorios.includes(numero)) enterosAleatorios.push(numero);
-            }
+            celda.textContent = "";
+            pendientes.shift();
+            puntuacion += puntosPorAcierto();
+            labelScore.textContent = puntuacion;
 
-            for (let i = 0; i < cantidadNumeros; i++) {
-                document.getElementById("cell-" + celdasNumeros[i]).textContent = enterosAleatorios[i];
-            }
-
-            enterosAleatorios.sort((a, b) => a - b);
-
-            if (!temporizador || tiempoRestante <= 0) {
-                document.getElementById('label-score').textContent = '0';
-                iniciarBarraTiempo(TIEMPO_TOTAL_MS);
+            if (pendientes.length === 0) {
+                cantidadNumeros++;
+                actualizarNivelUI();
+                Toast.fire({
+                    icon: 'success',
+                    title: `¡Nivel superado! Nivel ${nivelActual()} (+${puntosPorAcierto()} pts/acierto, ${duracionDelNivel(nivelActual()) / 1000} s)`,
+                    timer: 1200
+                });
+                generarNivel();
             }
         }
 
-        // 9. Lógica de pulsación de celdas
-        function procesarCelda(celdaPulsada) {
-            if (celdaPulsada.textContent !== "") {
-                const valorCelda = parseInt(celdaPulsada.textContent, 10);
-                const numeroCorrecto = enterosAleatorios[0];
+        /* ===== 10. EVENTOS ===== */
+        // En la app instalada (pantalla de inicio del iPad) ya va a pantalla completa: el botón sobra
+        if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) btnSalirFS.hidden = true;
 
-                if (valorCelda === numeroCorrecto) {
-                    celdaPulsada.textContent = "";
-                    enterosAleatorios.shift();
-
-                    const nivelActual = cantidadNumeros - 4;
-                    const puntosPorAcierto = 10 + (nivelActual - 1) * 2;
-
-                    const scoreLabel = document.getElementById('label-score');
-                    scoreLabel.textContent = parseInt(scoreLabel.textContent, 10) + puntosPorAcierto;
-
-                    tiempoRestante += 2000;
-                    if (tiempoRestante > TIEMPO_TOTAL_MS) tiempoRestante = TIEMPO_TOTAL_MS;
-
-                    if (enterosAleatorios.length === 0) {
-                        cantidadNumeros++;
-                        actualizarNivelUI();
-
-                        tiempoRestante += 5000;
-                        if (tiempoRestante > TIEMPO_TOTAL_MS) tiempoRestante = TIEMPO_TOTAL_MS;
-
-                        const Toast = Swal.mixin({
-                            toast: true,
-                            position: 'top-end',
-                            showConfirmButton: false,
-                            timer: 1000,
-                            timerProgressBar: true
-                        });
-                        Toast.fire({
-                            icon: 'success',
-                            title: `¡Nivel superado! Nivel ${cantidadNumeros - 4} (+${10 + (cantidadNumeros - 5) * 2} pts/acierto)`
-                        });
-
-                        rellenatabla();
-                    }
-                } else {
-                    if (temporizador) {
-                        clearInterval(temporizador);
-                        temporizador = null;
-                    }
-                    avisoLose(numeroCorrecto);
-                }
-            }
-        }
-
-        // 10. Asignación de Event Listeners
-        document.getElementById('btn-comenzar').addEventListener('click', rellenatabla);
-        document.getElementById('btn-salir-fullscreen').addEventListener('click', salirPantallaCompleta);
-
-        document.getElementById('tbordena-numeros').addEventListener('click', (event) => {
-            if (event.target.tagName === 'TD') {
-                procesarCelda(event.target);
-            }
-        });
-
-        document.getElementById('btnAceptar').addEventListener('click', () => {
-            document.getElementById('dialWin').close();
-        });
-
-        document.getElementById('btnLAceptar').addEventListener('click', () => {
-            document.getElementById('dialLose').close();
+        btnComenzar.addEventListener('click', comenzarJuego);
+        btnSalirFS.addEventListener('click', salirPantallaCompleta);
+        tabla.addEventListener('click', (e) => {
+            if (e.target.tagName === 'TD') procesarCelda(e.target);
         });
     </script>
 </body>
