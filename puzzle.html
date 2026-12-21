@@ -348,12 +348,35 @@
             border-radius: 0;
             box-shadow: none;
             transition: transform 0.12s ease-out;
-            animation: encaje 0.35s ease-out;
+            animation: encaje 0.9s ease-out;
+        }
+
+        /* Brillo suave al acertar: halo dorado en el interior de la pieza que se desvanece solo.
+           Es interior (no se sale de la pieza) para que no moleste con las vecinas ya colocadas. */
+        .pieza.fijada::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0;
+            background: radial-gradient(circle at 50% 50%, rgba(255, 244, 200, 0.40), rgba(255, 244, 200, 0) 70%);
+            box-shadow: inset 0 0 0 2px rgba(255, 236, 160, 0.85), inset 0 0 14px 3px rgba(255, 226, 130, 0.7);
+            animation: brillo-encaje 0.9s ease-out;
         }
 
         @keyframes encaje {
-            0%   { filter: brightness(1.8); }
-            100% { filter: brightness(1); }
+            0%   { filter: brightness(1.18) saturate(1.1); }
+            100% { filter: brightness(1) saturate(1); }
+        }
+
+        @keyframes brillo-encaje {
+            0%   { opacity: 0; }
+            20%  { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .pieza.fijada { animation: none; }
         }
 
         .modelo {
@@ -610,7 +633,7 @@
 
         /* ===== 2. CONFIGURACIÓN DEL JUEGO ===== */
         const TIEMPO_BASE_MS = 60000;          // Duración del nivel 1
-        const INCREMENTO_POR_NIVEL_MS = 5000;  // +5 s por cada nivel superado
+        const INCREMENTO_POR_NIVEL_MS = 10000; // +10 s por cada nivel superado
         const INTERVALO_BARRA_MS = 50;
         const PUNTOS_POR_PIEZA = 10;
         const TOLERANCIA = 0.35;               // Distancia (en piezas) a la que una pieza "encaja"
