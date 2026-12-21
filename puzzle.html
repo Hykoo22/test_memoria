@@ -662,23 +662,45 @@
         let zTop = 10;
         let arrastre = null;
 
-        /* ===== 5. PANTALLA COMPLETA ===== */
+        /* ===== 5. PANTALLA COMPLETA =====
+           Al pulsar «Comenzar» se entra en pantalla completa y se mantiene durante toda la partida.
+           Si se sale (gesto del sistema, tecla Esc...), el siguiente toque la vuelve a activar: el navegador
+           solo permite entrar en pantalla completa como respuesta a un toque del usuario.
+           Fuera de partida (antes de empezar y tras terminar) se puede salir con el botón ⤡. */
+        let partidaActiva = false;      // true desde «Comenzar» hasta que termina la partida
+
         const estaEnPantallaCompleta = () =>
             !!(document.fullscreenElement || document.webkitFullscreenElement);
 
         function solicitarPantallaCompleta() {
             if (estaEnPantallaCompleta()) return;
             const el = document.documentElement;
-            (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
+            try {
+                (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
+            } catch (e) { /* el navegador no lo permite ahora: se reintenta en el siguiente toque */ }
         }
 
         function salirPantallaCompleta() {
-            if (!estaEnPantallaCompleta()) return;
+            if (partidaActiva || !estaEnPantallaCompleta()) return;
             (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
         }
 
+        const actualizarBotonSalir = () => { btnSalirFS.disabled = partidaActiva || !estaEnPantallaCompleta(); };
+
         ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => {
-            document.addEventListener(ev, () => { btnSalirFS.disabled = !estaEnPantallaCompleta(); });
+            document.addEventListener(ev, () => {
+                actualizarBotonSalir();
+                if (partidaActiva && !estaEnPantallaCompleta()) {
+                    Toast.fire({ icon: 'info', title: 'Toca la pantalla para volver a pantalla completa', timer: 2500 });
+                }
+            });
+        });
+
+        // Durante la partida, el primer toque o clic tras salir de pantalla completa la recupera
+        ['pointerdown', 'pointerup', 'touchend', 'click'].forEach((ev) => {
+            document.addEventListener(ev, () => {
+                if (partidaActiva && !estaEnPantallaCompleta()) solicitarPantallaCompleta();
+            }, true);
         });
 
         // En la app instalada (pantalla de inicio del iPad) ya va a pantalla completa: el botón sobra
@@ -1177,7 +1199,9 @@
         }
 
         function comenzarJuego() {
-            solicitarPantallaCompleta();
+            solicitarPantallaCompleta();            // Debe ir lo primero: solo se permite dentro del toque
+            partidaActiva = true;
+            actualizarBotonSalir();
             estadoBotonComenzar(false);
             partidaId++;
             precargada = null;
@@ -1190,6 +1214,8 @@
         }
 
         function reiniciarJuego() {
+            partidaActiva = false;                  // Fin de partida: se sigue en pantalla completa, pero ya se puede salir
+            actualizarBotonSalir();
             partidaId++;
             precargada = null;
             detenerBarraTiempo();
