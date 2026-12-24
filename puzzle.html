@@ -196,6 +196,16 @@
             -webkit-text-size-adjust: 100%;
             overscroll-behavior: none;          /* sin rebote ni "tirar para recargar" */
         }
+        html, body {
+            touch-action: none;                 /* el navegador no interpreta gestos como desplazamiento */
+            overscroll-behavior: none;
+        }
+        body {
+            position: fixed;                    /* la página no se puede mover, así que no hay nada que recargar */
+            inset: 0;
+            width: 100%;
+        }
+        select, button { touch-action: manipulation; }
 
         * {
             -webkit-tap-highlight-color: transparent;
@@ -1091,7 +1101,8 @@
 
         /* ===== 11. ARRASTRAR Y ENCAJAR ===== */
         function iniciarArrastre(e) {
-            if (!jugando || arrastre) return;
+            if (!jugando) return;
+            if (arrastre) cancelarArrastre();   // arrastre "colgado" si el navegador perdió el gesto
             const el = e.target.closest('.pieza');
             if (!el) return;
             const p = piezas[Number(el.dataset.i)];
@@ -1111,6 +1122,15 @@
             const x = limitar(e.clientX - rect.left - dx, 0, mesa.clientWidth - disp.ps);
             const y = limitar(e.clientY - rect.top - dy, 0, mesa.clientHeight - disp.ps);
             colocar(p, x, y);
+        }
+
+        function cancelarArrastre() {
+            if (!arrastre) return;
+            const { p } = arrastre;
+            arrastre = null;
+            p.el.classList.remove('arrastrando');
+            p.nx = p.x / mesa.clientWidth;
+            p.ny = p.y / mesa.clientHeight;
         }
 
         function soltarArrastre(e) {
@@ -1147,6 +1167,13 @@
         mesa.addEventListener('pointermove', moverArrastre);
         mesa.addEventListener('pointerup', soltarArrastre);
         mesa.addEventListener('pointercancel', soltarArrastre);
+        mesa.addEventListener('lostpointercapture', (e) => { if (arrastre && e.pointerId === arrastre.id) soltarArrastre(e); });
+        // Safari/iPad: impedir que el navegador use el movimiento del dedo para desplazar o recargar la página
+        document.addEventListener('touchmove', (e) => {
+            if (e.target.closest && e.target.closest('select')) return;
+            e.preventDefault();
+        }, { passive: false });
+        document.addEventListener('gesturestart', (e) => e.preventDefault());
         mesa.addEventListener('contextmenu', (e) => e.preventDefault());
 
         /* ===== 12. CICLO DE PARTIDA ===== */
