@@ -608,6 +608,10 @@
                 <option value="mixta">🎲 Mezcla</option>
                 <option value="paisajes">🏞 Paisajes</option>
                 <option value="cuadros">🖼 Cuadros</option>
+                <option value="animales">🐾 Animales</option>
+                <option value="flores">🌸 Flores y frutas</option>
+                <option value="edificios">🏰 Edificios</option>
+                <option value="transportes">🚂 Transportes</option>
             </select>
 
             <button id="btn-modelo" class="btn-modelo" title="Mantén pulsado para ver la imagen completa">👁 <span class="t-corto">Modelo</span><span class="t-largo">Mantén para ver el modelo</span></button>
@@ -642,8 +646,8 @@
         const REF_RECORD = doc(db, "puntuaciones", "recordPuzzle");
 
         /* ===== 2. CONFIGURACIÓN DEL JUEGO ===== */
-        const TIEMPO_BASE_MS = 60000;          // Duración del nivel 1
-        const INCREMENTO_POR_NIVEL_MS = 10000; // +10 s por cada nivel superado
+        const TIEMPO_BASE_MS = 80000;          // Duración del nivel 1
+        const INCREMENTO_POR_NIVEL_MS = 15000; // +15 s por cada nivel superado
         const INTERVALO_BARRA_MS = 50;
         const PUNTOS_POR_PIEZA = 10;
         const TOLERANCIA = 0.35;               // Distancia (en piezas) a la que una pieza "encaja"
@@ -851,6 +855,20 @@
             "Featured pictures of lakes", "Featured pictures of forests"
         ];
 
+        // Temas de fotos reales: se buscan dentro de las "Imágenes destacadas" de Commons (fotos de alta calidad)
+        // Los términos están en inglés porque es el idioma de las descripciones de Commons.
+        const TEMAS = {
+            animales:    ["lion", "tiger", "elephant", "horse", "dog", "cat", "owl", "parrot", "butterfly", "fox", "giraffe", "zebra",
+                          "eagle", "dolphin", "penguin", "deer", "bear", "wolf", "peacock", "flamingo", "squirrel", "kingfisher"],
+            flores:      ["rose", "tulip", "sunflower", "orchid", "poppy", "lavender", "daisy", "lily", "apple", "strawberry",
+                          "orange fruit", "cherry", "grapes", "lemon", "pumpkin", "mushroom"],
+            edificios:   ["castle", "cathedral", "palace", "lighthouse", "bridge", "windmill", "church", "temple", "tower", "mosque",
+                          "monastery", "city skyline", "old town street", "fortress", "pagoda"],
+            transportes: ["steam locomotive", "sailing ship", "hot air balloon", "airplane", "vintage car", "tram", "bicycle",
+                          "sailboat", "ferry", "helicopter", "cable car", "motorcycle"]
+        };
+        const TIPOS_MEZCLA = ['paisajes', 'cuadros', 'animales', 'flores', 'edificios', 'transportes'];
+
         const usadas = new Set();       // Para no repetir imagen en la sesión
         const fallidas = new Set();     // Archivos que no se pudieron cargar
         let precargada = null;          // Promesa con la imagen del siguiente nivel
@@ -908,6 +926,21 @@
             throw new Error('sin paisajes');
         }
 
+        // Foto real de un tema (animales, flores y frutas, edificios, transportes)
+        async function candidatoTema(tema) {
+            const terminos = TEMAS[tema];
+            for (let i = 0; i < 3; i++) {
+                const termino = terminos[aleatorio(terminos.length)];
+                const busqueda = `${termino} incategory:"Featured pictures on Wikimedia Commons" filetype:bitmap`;
+                const lista = await consultarCommons(busqueda, i === 0 ? aleatorio(15) : 0);
+                if (lista.length) {
+                    const elegido = lista[aleatorio(lista.length)];
+                    return { id: elegido.id, url: elegido.info.thumburl, titulo: '' };
+                }
+            }
+            throw new Error('sin fotos del tema');
+        }
+
         function candidatoCuadro() {
             let libres = CUADROS.filter(([archivo]) => !usadas.has(archivo) && !fallidas.has(archivo));
             if (libres.length === 0) {                       // Ya se vieron todos: se vuelve a empezar
@@ -932,12 +965,13 @@
         // Devuelve { url, titulo, iw, ih } de una imagen real ya descargada por el navegador
         async function obtenerImagen() {
             const modo = selImagenes.value;
-            const tipo = modo === 'mixta' ? (Math.random() < 0.5 ? 'paisajes' : 'cuadros') : modo;
+            const tipo = modo === 'mixta' ? TIPOS_MEZCLA[aleatorio(TIPOS_MEZCLA.length)] : modo;
 
             for (let intento = 0; intento < 4; intento++) {
                 let cand = null;
                 try {
                     if (tipo === 'cuadros') cand = intento < 3 ? candidatoCuadro() : await candidatoCuadroBusqueda();
+                    else if (TEMAS[tipo]) cand = await candidatoTema(tipo);
                     else cand = await candidatoPaisaje();
                     const img = await cargarImagen(cand.url, cand.titulo);
                     usadas.add(cand.id);
