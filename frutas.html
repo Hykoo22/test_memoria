@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <link rel="manifest" href="manifest.json">
+    <script defer src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Mente En Forma">
+    <meta name="theme-color" content="#0F172A">
+    <title>Frutas - Mente En Forma</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        :root {
+            --primary-color: #3B82F6;
+            --sidebar-bg: #1E293B;
+            --main-bg: #0F172A;
+            --sidebar-text: #94A3B8;
+            --text-color: #F8FAFC;
+        }
+
+        [hidden] { display: none !important; }
+
+        html {
+            -webkit-text-size-adjust: 100%;
+            overscroll-behavior: none;          /* sin rebote ni "tirar para recargar" */
+        }
+        html, body {
+            touch-action: none;                 /* el navegador no interpreta gestos como desplazamiento */
+            overscroll-behavior: none;
+        }
+        select, button { touch-action: manipulation; }
+
+        body {
+            position: fixed;                    /* la página no se puede mover, así que no hay nada que recargar */
+            inset: 0;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            background-color: var(--main-bg);
+            color: var(--text-color);
+            overflow: hidden;
+            /* Respeta el indicador de inicio y los bordes en modo app */
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        /* BARRA SUPERIOR DE TIEMPO */
+        .tiempo-barra-contenedor {
+            width: 100%;
+            height: 16px;
+            background-color: #334155;
+            position: fixed;
+            top: env(safe-area-inset-top, 0px);
+            left: 0;
+            z-index: 1000;
+            transition: box-shadow 0.25s ease;
+        }
+        .tiempo-barra-contenedor.bono { box-shadow: 0 0 14px 3px rgba(74, 222, 128, 0.85); }
+
+        .tiempo-barra-relleno {
+            height: 100%;
+            width: 100%;
+            background-color: #4CAF50;
+            transition: width 0.1s linear, background-color 0.5s ease;
+        }
+
+        /* BARRA SUPERIOR COMPACTA (deja casi toda la pantalla para el juego) */
+        aside.barra-juego {
+            flex: 0 0 auto;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 12px;
+            padding: 22px 12px 6px;             /* los 16 px de arriba los ocupa la barra de tiempo */
+            background-color: var(--sidebar-bg);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+        }
+
+        .brand { display: flex; align-items: center; gap: 8px; color: #FFFFFF; flex-shrink: 0; }
+        .brand svg { width: 28px; height: 28px; flex-shrink: 0; }
+        .brand h1 { font-size: 1.05rem; font-weight: 700; }
+
+        .panel-control {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .stat-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+            min-height: 44px;
+            padding: 3px 10px;
+            border-radius: 10px;
+            line-height: 1.1;
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            text-align: center;
+        }
+        .stat-title { display: block; font-size: 0.6rem; font-weight: 700; color: var(--sidebar-text); letter-spacing: 1px; }
+        .stat-value { font-size: 1.15rem; font-weight: 800; color: #FFFFFF; font-family: 'Courier New', Courier, monospace; }
+        .stat-value.highlight { color: #4ADE80; }
+        .stat-value.record { color: #FBBF24; }
+
+        .iconos { display: flex; gap: 2px; align-items: center; min-height: 22px; }
+        .iconos svg { width: 20px; height: 20px; display: block; }
+
+        .btn-comenzar, .btn-salir-fullscreen {
+            min-height: 44px;
+            border: none;
+            border-radius: 20px;
+            color: #FFFFFF;
+            font-weight: bold;
+            font-size: 0.95rem;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+        .btn-comenzar { background-color: #28a745; padding: 0 16px; }
+        .btn-comenzar:active:not(:disabled) { background-color: #1E7E34; }
+        .btn-salir-fullscreen { background-color: #DC2626; min-width: 44px; padding: 0 12px; font-size: 1.1rem; line-height: 1; }
+        .btn-salir-fullscreen:active:not(:disabled) { background-color: #B91C1C; }
+        .btn-salir-fullscreen:disabled { background-color: #475569; color: #94A3B8; cursor: not-allowed; opacity: 0.6; }
+        .t-largo { display: none; }
+
+        @media (min-width: 1280px) { .t-largo { display: inline; } }
+        /* Con menos de 900 px de ancho el título sobra: los controles tienen que caber en una sola fila */
+        @media (max-width: 899px) {
+            .brand h1 { display: none; }
+            aside.barra-juego { gap: 6px; padding-left: 8px; padding-right: 8px; }
+            .panel-control { gap: 6px; }
+            .stat-card { padding: 3px 8px; }
+            .btn-comenzar { padding: 0 14px; }
+            .iconos svg { width: 17px; height: 17px; }
+        }
+
+        /* ZONA DE JUEGO: todo el espacio restante */
+        main {
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+            padding: 6px 8px 8px;
+            overflow: hidden;
+        }
+
+        .mesa {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
+            touch-action: none;                 /* el dedo desliza frutas, no hace scroll */
+            background-color: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+
+        .tablero {
+            --cell: 80px;
+            position: absolute;
+            overflow: hidden;                   /* las frutas nuevas entran cayendo desde arriba */
+            border-radius: 14px;
+            background-color: rgba(15, 23, 42, 0.9);
+            background-image: conic-gradient(rgba(255, 255, 255, 0.045) 25%, transparent 0 50%, rgba(255, 255, 255, 0.045) 0 75%, transparent 0);
+            background-size: calc(var(--cell) * 2) calc(var(--cell) * 2);
+            box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.08);
+        }
+        .tablero.sin-trans .fruta { transition: none !important; }
+
+        .fruta {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: var(--cell);
+            height: var(--cell);
+            padding: calc(var(--cell) * 0.08);
+            pointer-events: none;
+            will-change: transform;
+            transition: transform 0.28s cubic-bezier(0.3, 1.2, 0.6, 1);
+        }
+        .fruta svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35));
+            transition: transform 0.12s ease-out;
+        }
+        .fruta.sel svg { transform: scale(1.14); filter: drop-shadow(0 0 7px rgba(255, 255, 255, 0.95)); }
+        .fruta.limpiando svg { animation: limpiar 0.22s ease-in forwards; }
+
+        @keyframes limpiar {
+            0%   { transform: scale(1); opacity: 1; }
+            35%  { transform: scale(1.22); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        .pop {
+            position: absolute;
+            z-index: 5;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            font-weight: 800;
+            font-size: calc(var(--cell) * 0.36);
+            line-height: 1.05;
+            color: #FFFFFF;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+            pointer-events: none;
+            animation: subir 0.85s ease-out forwards;
+        }
+        .pop small { display: block; font-size: 0.62em; color: #86EFAC; }
+        .pop.combo { color: #FDE047; }
+
+        @keyframes subir {
+            0%   { opacity: 0; margin-top: 0; }
+            15%  { opacity: 1; }
+            100% { opacity: 0; margin-top: calc(var(--cell) * -0.7); }
+        }
+
+        .mensaje {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+            white-space: pre-line;
+            font-size: clamp(1.1rem, 2.4vw, 1.6rem);
+            line-height: 1.5;
+            color: #CBD5E1;
+            pointer-events: none;
+        }
+        .mensaje:empty { display: none; }
+
+        .swal2-icon.icono-fruta { border: none !important; }
+        .swal2-icon.icono-fruta .swal2-icon-content { width: 100%; height: 100%; }
+        .swal2-icon.icono-fruta svg { width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+    <div id="barraContenedor" class="tiempo-barra-contenedor">
+        <div id="barraRelleno" class="tiempo-barra-relleno"></div>
+    </div>
+
+    <aside class="barra-juego">
+        <div class="brand">
+            <span id="brand-icono" class="iconos"></span>
+            <h1>Frutas</h1>
+        </div>
+
+        <div class="panel-control">
+            <button id="btn-comenzar" class="btn-comenzar">Comenzar</button>
+
+            <div class="stat-card" title="Dificultad: sube al desbloquear nuevas frutas">
+                <span class="stat-title">NIVEL</span>
+                <span id="label-level" class="stat-value highlight">1</span>
+            </div>
+
+            <div class="stat-card" title="Frutas en juego">
+                <span class="stat-title">FRUTAS</span>
+                <span id="label-frutas" class="iconos"></span>
+            </div>
+
+            <div class="stat-card" title="Puntuación">
+                <span class="stat-title">PUNTOS</span>
+                <span id="label-score" class="stat-value">0</span>
+            </div>
+
+            <div class="stat-card" title="Máxima histórica">
+                <span class="stat-title">RÉCORD</span>
+                <span id="label-record" class="stat-value record">0</span>
+            </div>
+
+            <button id="btn-salir-fullscreen" class="btn-salir-fullscreen" disabled aria-label="Salir de pantalla completa" title="Salir de pantalla completa">⤡<span class="t-largo"> Salir pantalla completa</span></button>
+        </div>
+    </aside>
+
+    <main>
+        <section id="mesa" class="mesa">
+            <div id="tablero" class="tablero" hidden></div>
+            <div id="mensaje" class="mensaje"></div>
+        </section>
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        /* ===== 1. FIREBASE ===== */
+        const firebaseConfig = {
+            apiKey: "AIzaSyBIMivopA82_zR5ZG96tX6jxghv9uL9tmE",
+            authDomain: "puntuacionesminijuegos.firebaseapp.com",
+            projectId: "puntuacionesminijuegos",
+            storageBucket: "puntuacionesminijuegos.firebasestorage.app",
+            messagingSenderId: "81023769064",
+            appId: "1:81023769064:web:9194299f3d24581105ec5d"
+        };
+        const db = getFirestore(initializeApp(firebaseConfig));
+        const REF_RECORD = doc(db, "puntuaciones", "recordFrutas");
+
+        /* ===== 2. CONFIGURACIÓN DEL JUEGO ===== */
+        const TIEMPO_INICIAL_MS = 45000;       // Tiempo con el que empieza la partida
+        const TIEMPO_MAX_MS = 60000;           // La barra nunca pasa de esto (barra llena)
+        const SEGUNDOS_POR_FRUTA = 1;          // Cada fruta que desaparece suma este tiempo a la barra
+        const INTERVALO_BARRA_MS = 50;
+
+        const PUNTOS_POR_FRUTA = 10;           // 3 frutas = 30 puntos
+        const PUNTOS_EXTRA_POR_FRUTA_DE_MAS = 20; // Por cada fruta por encima de 3 en una línea
+        // Puntos necesarios para desbloquear la 5.ª, 6.ª, 7.ª y 8.ª fruta
+        const PUNTOS_NUEVA_FRUTA = [300, 900, 1800, 3000];
+        const FRUTAS_INICIALES = 4;
+
+        const OBJETIVO_CELDA_DIV = 8;          // Tamaño de casilla ≈ lado corto de la zona de juego / 8
+        const CELDA_MIN = 58, CELDA_MAX = 92;
+        const COLS_MIN = 5, COLS_MAX = 12, FILAS_MIN = 5, FILAS_MAX = 10;
+
+        const ANIM_MS = 280;                   // Debe coincidir con la transición CSS de .fruta
+        const LIMPIAR_MS = 230;
+
+        /* ===== 3. FRUTAS (SVG propios: formas y colores muy distintos) ===== */
+        const svg = (contenido) => `<svg viewBox="0 0 100 100" aria-hidden="true">${contenido}</svg>`;
+        const brillo = (x, y, rx, ry, rot = 0) =>
+            `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" opacity=".38" transform="rotate(${rot} ${x} ${y})"/>`;
+        const semillasKiwi = Array.from({ length: 10 }, (_, i) => {
+            const a = (i * Math.PI) / 5, x = (50 + 21 * Math.cos(a)).toFixed(1), y = (50 + 21 * Math.sin(a)).toFixed(1);
+            return `<ellipse cx="${x}" cy="${y}" rx="2" ry="3.6" transform="rotate(${i * 36 + 90} ${x} ${y})" fill="#1B1B1B"/>`;
+        }).join('');
+
+        const FRUTAS = [
+            { id: 'manzana', nombre: 'Manzana', svg: svg(
+                `<path d="M50 30 C30 18 8 32 12 58 C15 82 35 94 50 88 C65 94 85 82 88 58 C92 32 70 18 50 30 Z" fill="#E53935" stroke="#B71C1C" stroke-width="3"/>
+                 <path d="M50 30 Q50 18 57 9" stroke="#6D4C41" stroke-width="5" fill="none" stroke-linecap="round"/>
+                 <path d="M54 22 C62 8 78 10 80 14 C74 26 62 28 54 22 Z" fill="#43A047"/>${brillo(29, 50, 6, 12, 20)}`) },
+            { id: 'platano', nombre: 'Plátano', svg: svg(
+                `<path d="M20 20 C16 56 44 90 90 68 L86 55 C54 66 36 44 34 18 Z" fill="#FDD835" stroke="#F9A825" stroke-width="3" stroke-linejoin="round"/>
+                 <path d="M20 20 L34 18 L33 9 L22 10 Z" fill="#6D4C41"/><circle cx="88" cy="62" r="4.5" fill="#5D4037"/>
+                 <path d="M27 36 C32 58 50 72 72 68" stroke="#fff" stroke-width="3" fill="none" opacity=".4" stroke-linecap="round"/>`) },
+            { id: 'uvas', nombre: 'Uvas', svg: svg(
+                `<path d="M50 24 L50 13" stroke="#6D4C41" stroke-width="4" stroke-linecap="round"/>
+                 <path d="M50 20 C56 6 74 6 78 13 C70 23 57 25 50 20 Z" fill="#43A047"/>
+                 ${[[30, 38], [50, 38], [70, 38], [40, 58], [60, 58], [50, 78]].map(([x, y]) =>
+                    `<circle cx="${x}" cy="${y}" r="13.5" fill="#8E24AA" stroke="#5E1675" stroke-width="2.5"/><circle cx="${x - 4}" cy="${y - 4}" r="3.4" fill="#fff" opacity=".4"/>`).join('')}`) },
+            { id: 'pera', nombre: 'Pera', svg: svg(
+                `<path d="M50 14 C44 14 42 26 40 34 C28 44 14 58 18 76 C22 92 78 92 82 76 C86 58 72 44 60 34 C58 26 56 14 50 14 Z" fill="#9CCC65" stroke="#558B2F" stroke-width="3"/>
+                 <path d="M50 16 Q52 8 58 5" stroke="#6D4C41" stroke-width="4" fill="none" stroke-linecap="round"/>
+                 <path d="M54 14 C62 4 76 6 78 10 C72 20 60 20 54 14 Z" fill="#2E7D32"/>${brillo(36, 68, 6, 11, 18)}`) },
+            { id: 'naranja', nombre: 'Naranja', svg: svg(
+                `<circle cx="50" cy="56" r="37" fill="#FB8C00" stroke="#E65100" stroke-width="3"/>
+                 ${[[34, 44], [60, 40], [70, 62], [48, 72], [30, 66], [52, 54], [40, 56]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#E65100" opacity=".6"/>`).join('')}
+                 <path d="M50 22 C56 9 72 9 76 15 C68 25 56 26 50 22 Z" fill="#43A047"/><circle cx="50" cy="21" r="3.4" fill="#5D4037"/>${brillo(32, 46, 7, 12, 25)}`) },
+            { id: 'arandanos', nombre: 'Arándanos', svg: svg(
+                `${[[50, 36], [33, 62], [67, 62]].map(([x, y]) =>
+                    `<circle cx="${x}" cy="${y}" r="23" fill="#1E88E5" stroke="#0D47A1" stroke-width="3"/><circle cx="${x}" cy="${y - 7}" r="6" fill="#0D47A1"/><circle cx="${x}" cy="${y - 7}" r="2.4" fill="#64B5F6"/><circle cx="${x - 9}" cy="${y + 2}" r="3.6" fill="#fff" opacity=".4"/>`).join('')}`) },
+            { id: 'sandia', nombre: 'Sandía', svg: svg(
+                `<g transform="translate(0 10)">
+                   <path d="M6 34 A44 44 0 0 0 94 34 Z" fill="#2E7D32" stroke="#1B5E20" stroke-width="2" stroke-linejoin="round"/>
+                   <path d="M12 34 A38 38 0 0 0 88 34 Z" fill="#DCEDC8"/>
+                   <path d="M17 34 A33 33 0 0 0 83 34 Z" fill="#FF4D6D"/>
+                   ${[[34, 46, 15], [50, 54, 0], [66, 46, -15], [42, 62, 8], [58, 62, -8]].map(([x, y, r]) =>
+                        `<ellipse cx="${x}" cy="${y}" rx="2.6" ry="4.4" fill="#1B1B1B" transform="rotate(${r} ${x} ${y})"/>`).join('')}
+                 </g>`) },
+            { id: 'kiwi', nombre: 'Kiwi', svg: svg(
+                `<circle cx="50" cy="50" r="41" fill="#8D6E63" stroke="#5D4037" stroke-width="3"/>
+                 <circle cx="50" cy="50" r="32" fill="#7CB342"/><circle cx="50" cy="50" r="13" fill="#F1F8E9"/>${semillasKiwi}`) }
+        ];
+        const iconosFrutas = (n) => FRUTAS.slice(0, n).map((f) => f.svg).join('');
+
+        /* ===== 4. REFERENCIAS DEL DOM ===== */
+        const $ = (id) => document.getElementById(id);
+        const barra = $('barraRelleno');
+        const barraContenedor = $('barraContenedor');
+        const btnComenzar = $('btn-comenzar');
+        const btnSalirFS = $('btn-salir-fullscreen');
+        const labelLevel = $('label-level');
+        const labelScore = $('label-score');
+        const labelRecord = $('label-record');
+        const labelFrutas = $('label-frutas');
+        const mesa = $('mesa');
+        const tablero = $('tablero');
+        const mensaje = $('mensaje');
+        $('brand-icono').innerHTML = FRUTAS[0].svg;
+
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timerProgressBar: true
+        });
+
+        /* ===== 5. ESTADO ===== */
+        let temporizador = null;
+        let finMs = 0;
+        let puntuacion = 0;
+        let recordLocal = 0;
+        let partidaId = 0;          // Cambia en cada partida: invalida animaciones pendientes
+        let jugando = false;
+        let bloqueado = false;      // true mientras hay animaciones: no se aceptan movimientos
+        let layoutPendiente = false;
+        let tiposActivos = FRUTAS_INICIALES;
+        let movimientos = 0;
+        let cols = 8, filas = 8, celda = 80;
+        let rejilla = [];           // rejilla[fila][col] = { t: tipo, el, r, c }
+        let seleccion = null;       // casilla marcada con un toque
+        let toque = null;           // gesto en curso
+
+        const esperar = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
+        const aleatorio = (max) => Math.floor(Math.random() * max);
+
+        /* ===== 6. PANTALLA COMPLETA =====
+           Al pulsar «Comenzar» se entra en pantalla completa y se mantiene durante toda la partida.
+           Si se sale, el siguiente toque la vuelve a activar (el navegador solo la permite tras un toque). */
+        let partidaActiva = false;
+
+        const estaEnPantallaCompleta = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+
+        function solicitarPantallaCompleta() {
+            if (estaEnPantallaCompleta()) return;
+            const el = document.documentElement;
+            try { (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {}); } catch (e) { /* se reintenta en el siguiente toque */ }
+        }
+        function salirPantallaCompleta() {
+            if (partidaActiva || !estaEnPantallaCompleta()) return;
+            (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+        }
+        const actualizarBotonSalir = () => { btnSalirFS.disabled = partidaActiva || !estaEnPantallaCompleta(); };
+
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => {
+            document.addEventListener(ev, () => {
+                actualizarBotonSalir();
+                if (partidaActiva && !estaEnPantallaCompleta()) {
+                    Toast.fire({ icon: 'info', title: 'Toca la pantalla para volver a pantalla completa', timer: 2500 });
+                }
+            });
+        });
+        ['pointerdown', 'pointerup', 'touchend', 'click'].forEach((ev) => {
+            document.addEventListener(ev, () => {
+                if (partidaActiva && !estaEnPantallaCompleta()) solicitarPantallaCompleta();
+            }, true);
+        });
+
+        // Safari/iPad: impedir que el movimiento del dedo desplace o recargue la página
+        document.addEventListener('touchmove', (e) => { e.preventDefault(); }, { passive: false });
+        document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+        if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) btnSalirFS.hidden = true;
+
+        /* ===== 7. RÉCORD (FIREBASE) ===== */
+        async function cargarRecordHistorico() {
+            try {
+                const snap = await getDoc(REF_RECORD);
+                if (snap.exists()) {
+                    recordLocal = snap.data().puntuacion || 0;
+                    labelRecord.textContent = recordLocal;
+                }
+            } catch (error) {
+                console.error("Error al cargar el récord de Firebase:", error);
+            }
+        }
+
+        async function guardarPuntuacion(nueva) {
+            if (nueva <= recordLocal) return;
+            try {
+                const snap = await getDoc(REF_RECORD);
+                const actual = snap.exists() ? (snap.data().puntuacion || 0) : 0;
+                if (nueva > actual) {
+                    await setDoc(REF_RECORD, { puntuacion: nueva });
+                    recordLocal = nueva;
+                } else {
+                    recordLocal = actual;
+                }
+                labelRecord.textContent = recordLocal;
+            } catch (error) {
+                console.error("Error al guardar en Firebase:", error);
+            }
+        }
+
+        cargarRecordHistorico();
+
+        /* ===== 8. BARRA DE TIEMPO =====
+           Se consume siempre a la misma velocidad (reloj real). Al desaparecer frutas se le suma tiempo,
+           sin pasar nunca de TIEMPO_MAX_MS. */
+        function pintarBarra(restanteMs) {
+            const pct = Math.max(0, Math.min(100, (restanteMs / TIEMPO_MAX_MS) * 100));
+            barra.style.width = pct + '%';
+            barra.style.backgroundColor = pct < 25 ? '#f44336' : '#4CAF50';
+        }
+
+        function detenerBarraTiempo() {
+            if (temporizador) clearInterval(temporizador);
+            temporizador = null;
+        }
+
+        function iniciarBarraTiempo() {
+            detenerBarraTiempo();
+            finMs = performance.now() + TIEMPO_INICIAL_MS;
+            pintarBarra(TIEMPO_INICIAL_MS);
+            temporizador = setInterval(() => {
+                const restante = finMs - performance.now();
+                if (restante <= 0) {
+                    detenerBarraTiempo();
+                    pintarBarra(0);
+                    terminarPartida();
+                    return;
+                }
+                pintarBarra(restante);
+            }, INTERVALO_BARRA_MS);
+        }
+
+        function sumarTiempo(ms) {
+            if (!jugando) return;
+            finMs = Math.min(finMs + ms, performance.now() + TIEMPO_MAX_MS);
+            pintarBarra(finMs - performance.now());
+            barraContenedor.classList.add('bono');
+            setTimeout(() => barraContenedor.classList.remove('bono'), 260);
+        }
+
+        /* ===== 9. TABLERO: tamaño, creación y búsqueda de combinaciones ===== */
+        // Casillas lo más grandes posible y tantas como quepan: el tablero ocupa casi toda la zona de juego
+        function calcularDimensiones(W, H) {
+            const objetivo = Math.max(CELDA_MIN, Math.min(CELDA_MAX, Math.min(W, H) / OBJETIVO_CELDA_DIV));
+            const c = Math.max(COLS_MIN, Math.min(COLS_MAX, Math.floor(W / objetivo)));
+            const f = Math.max(FILAS_MIN, Math.min(FILAS_MAX, Math.floor(H / objetivo)));
+            return { c, f };
+        }
+
+        function aplicarTamano() {
+            const W = mesa.clientWidth, H = mesa.clientHeight;
+            celda = Math.max(20, Math.floor(Math.min(W / cols, H / filas)));
+            tablero.classList.add('sin-trans');
+            tablero.style.setProperty('--cell', celda + 'px');
+            tablero.style.width = cols * celda + 'px';
+            tablero.style.height = filas * celda + 'px';
+            tablero.style.left = Math.round((W - cols * celda) / 2) + 'px';
+            tablero.style.top = Math.round((H - filas * celda) / 2) + 'px';
+            rejilla.forEach((fila) => fila.forEach((o) => o && colocar(o, o.r, o.c)));
+            void tablero.offsetWidth;
+            tablero.classList.remove('sin-trans');
+        }
+
+        function colocar(o, r, c) {
+            o.r = r; o.c = c;
+            o.el.style.transform = `translate(${c * celda}px, ${r * celda}px)`;
+        }
+
+        function crearFruta(tipo, rInicial, c) {
+            const el = document.createElement('div');
+            el.className = 'fruta';
+            el.innerHTML = FRUTAS[tipo].svg;
+            const o = { t: tipo, el, r: rInicial, c };
+            el.style.transition = 'none';
+            el.style.transform = `translate(${c * celda}px, ${rInicial * celda}px)`;
+            tablero.appendChild(el);
+            return o;
+        }
+
+        // Suelta las frutas recién creadas desde su posición inicial (encima del tablero) hasta su casilla
+        function soltarNuevas(nuevas) {
+            void tablero.offsetWidth;
+            nuevas.forEach(({ o, r }) => { o.el.style.transition = ''; colocar(o, r, o.c); });
+        }
+
+        // Combinaciones: devuelve las casillas (índice fila*cols+col) en líneas de 3 o más y las longitudes de línea
+        function buscarCoincidencias() {
+            const celdas = new Set();
+            const lineas = [];
+            for (let r = 0; r < filas; r++) {
+                let c = 0;
+                while (c < cols) {
+                    const t = rejilla[r][c]?.t;
+                    let k = c + 1;
+                    while (k < cols && t !== undefined && rejilla[r][k]?.t === t) k++;
+                    if (t !== undefined && k - c >= 3) { for (let i = c; i < k; i++) celdas.add(r * cols + i); lineas.push(k - c); }
+                    c = k;
+                }
+            }
+            for (let c = 0; c < cols; c++) {
+                let r = 0;
+                while (r < filas) {
+                    const t = rejilla[r][c]?.t;
+                    let k = r + 1;
+                    while (k < filas && t !== undefined && rejilla[k][c]?.t === t) k++;
+                    if (t !== undefined && k - r >= 3) { for (let i = r; i < k; i++) celdas.add(i * cols + c); lineas.push(k - r); }
+                    r = k;
+                }
+            }
+            return { celdas, lineas };
+        }
+
+        function intercambiarTipos(r1, c1, r2, c2) {
+            const tmp = rejilla[r1][c1]; rejilla[r1][c1] = rejilla[r2][c2]; rejilla[r2][c2] = tmp;
+        }
+
+        // ¿Existe algún intercambio de dos frutas contiguas que forme una combinación?
+        function hayJugada() {
+            for (let r = 0; r < filas; r++) {
+                for (let c = 0; c < cols; c++) {
+                    for (const [dr, dc] of [[0, 1], [1, 0]]) {
+                        const r2 = r + dr, c2 = c + dc;
+                        if (r2 >= filas || c2 >= cols) continue;
+                        intercambiarTipos(r, c, r2, c2);
+                        const hay = buscarCoincidencias().celdas.size > 0;
+                        intercambiarTipos(r, c, r2, c2);
+                        if (hay) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Rellena el tablero con tipos al azar, sin combinaciones hechas y con al menos una jugada posible
+        function generarTipos() {
+            for (let intento = 0; intento < 200; intento++) {
+                const tipos = [];
+                for (let r = 0; r < filas; r++) {
+                    tipos.push([]);
+                    for (let c = 0; c < cols; c++) {
+                        const prohibidos = new Set();
+                        if (c >= 2 && tipos[r][c - 1] === tipos[r][c - 2]) prohibidos.add(tipos[r][c - 1]);
+                        if (r >= 2 && tipos[r - 1][c] === tipos[r - 2][c]) prohibidos.add(tipos[r - 1][c]);
+                        const permitidos = [...Array(tiposActivos).keys()].filter((t) => !prohibidos.has(t));
+                        tipos[r].push(permitidos[aleatorio(permitidos.length)]);
+                    }
+                }
+                rejilla = tipos.map((fila) => fila.map((t) => ({ t })));
+                if (hayJugada()) return tipos;
+            }
+            return null;
+        }
+
+        // Construye un tablero nuevo; las frutas caen desde arriba
+        async function construirTablero() {
+            const id = partidaId;
+            bloqueado = true;
+            seleccion = null;
+            tablero.innerHTML = '';
+            const tipos = generarTipos();
+            rejilla = Array.from({ length: filas }, () => Array(cols).fill(null));
+            aplicarTamano();
+            const nuevas = [];
+            for (let c = 0; c < cols; c++) {
+                for (let r = 0; r < filas; r++) {
+                    const o = crearFruta(tipos[r][c], r - filas - 1, c);
+                    rejilla[r][c] = o;
+                    nuevas.push({ o, r });
+                }
+            }
+            soltarNuevas(nuevas);
+            await esperar(ANIM_MS + 60);
+            if (id === partidaId) bloqueado = false;
+        }
+
+        // Ajusta el tablero al tamaño de la pantalla (giro del iPad, pantalla completa...)
+        function ajustarLayout() {
+            if (!jugando) return;
+            if (bloqueado) { layoutPendiente = true; return; }
+            layoutPendiente = false;
+            const W = mesa.clientWidth, H = mesa.clientHeight;
+            if (W < 50 || H < 50) return;
+            const d = calcularDimensiones(W, H);
+            const cambiaForma = (d.c >= d.f) !== (cols >= filas);
+            if ((d.c !== cols || d.f !== filas) && (movimientos === 0 || cambiaForma)) {
+                cols = d.c; filas = d.f;
+                construirTablero();
+                return;
+            }
+            aplicarTamano();
+        }
+        new ResizeObserver(ajustarLayout).observe(mesa);
+
+        /* ===== 10. PUNTOS, FRUTAS NUEVAS Y EFECTOS ===== */
+        function actualizarIndicadores() {
+            labelScore.textContent = puntuacion;
+            labelLevel.textContent = tiposActivos - FRUTAS_INICIALES + 1;
+            labelFrutas.innerHTML = iconosFrutas(tiposActivos);
+        }
+
+        function tiposParaPuntos(p) {
+            let n = FRUTAS_INICIALES;
+            PUNTOS_NUEVA_FRUTA.forEach((umbral, i) => { if (p >= umbral) n = FRUTAS_INICIALES + 1 + i; });
+            return Math.min(n, FRUTAS.length);
+        }
+
+        function comprobarFrutaNueva() {
+            const n = tiposParaPuntos(puntuacion);
+            if (n <= tiposActivos) return;
+            tiposActivos = n;
+            const f = FRUTAS[n - 1];
+            Toast.fire({ iconHtml: f.svg, customClass: { icon: 'icono-fruta' }, title: `¡Nueva fruta: ${f.nombre}!`, timer: 2600 });
+            actualizarIndicadores();
+        }
+
+        function mostrarPop(celdas, puntos, segundos, cascada) {
+            let sr = 0, sc = 0;
+            celdas.forEach((i) => { sr += Math.floor(i / cols); sc += i % cols; });
+            const pop = document.createElement('div');
+            pop.className = 'pop';
+            pop.style.left = ((sc / celdas.length) + 0.5) * celda + 'px';
+            pop.style.top = ((sr / celdas.length) + 0.5) * celda + 'px';
+            pop.innerHTML = `+${puntos}<small>+${segundos} s</small>${cascada > 1 ? `<span class="combo">¡x${cascada}!</span>` : ''}`;
+            if (cascada > 1) pop.classList.add('combo');
+            tablero.appendChild(pop);
+            setTimeout(() => pop.remove(), 900);
+        }
+
+        /* ===== 11. RESOLVER COMBINACIONES (desaparecen, caen las de arriba, aparecen nuevas) ===== */
+        function hacerCaer() {
+            const nuevas = [];
+            for (let c = 0; c < cols; c++) {
+                let destino = filas - 1;
+                for (let r = filas - 1; r >= 0; r--) {
+                    const o = rejilla[r][c];
+                    if (!o) continue;
+                    if (r !== destino) { rejilla[destino][c] = o; rejilla[r][c] = null; colocar(o, destino, c); }
+                    destino--;
+                }
+                const faltan = destino + 1;
+                for (let r = destino; r >= 0; r--) {
+                    const o = crearFruta(aleatorio(tiposActivos), r - faltan, c);
+                    rejilla[r][c] = o;
+                    nuevas.push({ o, r });
+                }
+            }
+            soltarNuevas(nuevas);
+        }
+
+        // Devuelve false si la partida terminó (o cambió) mientras se resolvía
+        async function resolver(id) {
+            let cascada = 0;
+            for (;;) {
+                const { celdas, lineas } = buscarCoincidencias();
+                if (!celdas.size) return true;
+                cascada++;
+                const lista = [...celdas];
+                const extra = lineas.reduce((suma, l) => suma + Math.max(0, l - 3) * PUNTOS_EXTRA_POR_FRUTA_DE_MAS, 0);
+                const puntos = (lista.length * PUNTOS_POR_FRUTA + extra) * cascada;
+                const segundos = lista.length * SEGUNDOS_POR_FRUTA;
+
+                lista.forEach((i) => rejilla[Math.floor(i / cols)][i % cols].el.classList.add('limpiando'));
+                puntuacion += puntos;
+                labelScore.textContent = puntuacion;
+                sumarTiempo(segundos * 1000);
+                mostrarPop(lista, puntos, segundos, cascada);
+
+                await esperar(LIMPIAR_MS);
+                if (id !== partidaId) return false;
+                lista.forEach((i) => {
+                    const r = Math.floor(i / cols), c = i % cols;
+                    rejilla[r][c].el.remove();
+                    rejilla[r][c] = null;
+                });
+                comprobarFrutaNueva();
+                hacerCaer();
+                await esperar(ANIM_MS + 40);
+                if (id !== partidaId) return false;
+            }
+        }
+
+        async function asegurarJugadas(id) {
+            if (hayJugada()) return;
+            Toast.fire({ icon: 'info', title: 'No quedan jugadas: tablero nuevo', timer: 2200 });
+            rejilla.forEach((fila) => fila.forEach((o) => o && o.el.classList.add('limpiando')));
+            await esperar(LIMPIAR_MS + 80);
+            if (id !== partidaId) return;
+            await construirTablero();
+        }
+
+        /* ===== 12. ENTRADA: deslizar o tocar dos frutas contiguas ===== */
+        function marcarSeleccion(r, c) {
+            quitarSeleccion();
+            seleccion = { r, c };
+            rejilla[r][c]?.el.classList.add('sel');
+        }
+        function quitarSeleccion() {
+            if (seleccion) rejilla[seleccion.r]?.[seleccion.c]?.el.classList.remove('sel');
+            seleccion = null;
+        }
+
+        async function intentarIntercambio(r1, c1, r2, c2) {
+            if (r2 < 0 || r2 >= filas || c2 < 0 || c2 >= cols || bloqueado || !jugando) return;
+            const id = partidaId;
+            bloqueado = true;
+            quitarSeleccion();
+
+            intercambiarTipos(r1, c1, r2, c2);
+            colocar(rejilla[r1][c1], r1, c1);
+            colocar(rejilla[r2][c2], r2, c2);
+            await esperar(ANIM_MS);
+            if (id !== partidaId) return;
+
+            if (!buscarCoincidencias().celdas.size) {          // No forma nada: vuelven a su sitio
+                intercambiarTipos(r1, c1, r2, c2);
+                colocar(rejilla[r1][c1], r1, c1);
+                colocar(rejilla[r2][c2], r2, c2);
+                await esperar(ANIM_MS);
+                if (id === partidaId) bloqueado = false;
+                return;
+            }
+
+            movimientos++;
+            if (!(await resolver(id))) return;
+            await asegurarJugadas(id);
+            if (id !== partidaId) return;
+            bloqueado = false;
+            if (layoutPendiente) ajustarLayout();
+        }
+
+        function casillaEn(e) {
+            const rect = tablero.getBoundingClientRect();
+            const c = Math.floor((e.clientX - rect.left) / celda), r = Math.floor((e.clientY - rect.top) / celda);
+            return (r >= 0 && r < filas && c >= 0 && c < cols) ? { r, c } : null;
+        }
+
+        mesa.addEventListener('pointerdown', (e) => {
+            if (!jugando || bloqueado || toque) return;
+            const p = casillaEn(e);
+            if (!p) return;
+            toque = { id: e.pointerId, x: e.clientX, y: e.clientY, r: p.r, c: p.c, deslizado: false };
+            try { mesa.setPointerCapture(e.pointerId); } catch (err) { /* ignorar */ }
+        });
+
+        mesa.addEventListener('pointermove', (e) => {
+            if (!toque || e.pointerId !== toque.id || toque.deslizado) return;
+            const dx = e.clientX - toque.x, dy = e.clientY - toque.y;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < celda * 0.3) return;
+            toque.deslizado = true;
+            const horizontal = Math.abs(dx) > Math.abs(dy);
+            intentarIntercambio(toque.r, toque.c, toque.r + (horizontal ? 0 : Math.sign(dy)), toque.c + (horizontal ? Math.sign(dx) : 0));
+        });
+
+        mesa.addEventListener('pointerup', (e) => {
+            if (!toque || e.pointerId !== toque.id) return;
+            const t = toque;
+            toque = null;
+            if (t.deslizado || !jugando || bloqueado) return;
+            // Toque simple: marcar la fruta; un segundo toque en una contigua las intercambia
+            if (!seleccion) { marcarSeleccion(t.r, t.c); return; }
+            const { r, c } = seleccion;
+            if (r === t.r && c === t.c) { quitarSeleccion(); return; }
+            if (Math.abs(r - t.r) + Math.abs(c - t.c) === 1) { intentarIntercambio(r, c, t.r, t.c); return; }
+            marcarSeleccion(t.r, t.c);
+        });
+
+        mesa.addEventListener('pointercancel', () => { toque = null; });
+        mesa.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        /* ===== 13. INICIO Y FIN DE PARTIDA ===== */
+        const MENSAJE_INICIO = 'Pulsa «Comenzar» para empezar.\nDesliza una fruta o toca dos contiguas para intercambiarlas.\nJunta 3 o más iguales: suman puntos y tiempo.';
+
+        function estadoBotonComenzar(habilitado) {
+            btnComenzar.disabled = !habilitado;
+            btnComenzar.style.backgroundColor = habilitado ? '#28a745' : '#808080';
+            btnComenzar.style.cursor = habilitado ? 'pointer' : 'not-allowed';
+        }
+
+        function comenzarJuego() {
+            solicitarPantallaCompleta();            // Debe ir lo primero: solo se permite dentro del toque
+            partidaActiva = true;
+            actualizarBotonSalir();
+            estadoBotonComenzar(false);
+            partidaId++;
+            puntuacion = 0;
+            movimientos = 0;
+            tiposActivos = FRUTAS_INICIALES;
+            bloqueado = false;
+            layoutPendiente = false;
+            seleccion = null;
+            toque = null;
+            actualizarIndicadores();
+            mensaje.textContent = '';
+            tablero.hidden = false;
+            jugando = true;
+            const d = calcularDimensiones(mesa.clientWidth, mesa.clientHeight);
+            cols = d.c; filas = d.f;
+            iniciarBarraTiempo();
+            construirTablero();
+        }
+
+        function reiniciarJuego() {
+            partidaActiva = false;                  // Fin de partida: se sigue en pantalla completa, pero ya se puede salir
+            actualizarBotonSalir();
+            partidaId++;
+            detenerBarraTiempo();
+            jugando = false;
+            bloqueado = false;
+            seleccion = null;
+            toque = null;
+            tablero.hidden = true;
+            tablero.innerHTML = '';
+            rejilla = [];
+            mensaje.textContent = MENSAJE_INICIO;
+            estadoBotonComenzar(true);
+        }
+
+        function terminarPartida() {
+            detenerBarraTiempo();
+            const final = puntuacion;
+            const frutas = tiposActivos;
+            guardarPuntuacion(final);
+            reiniciarJuego();
+            Swal.fire({
+                title: '¡Tiempo Agotado!',
+                text: `Has conseguido ${final} puntos con ${frutas} tipos de fruta.`,
+                icon: 'warning',
+                confirmButtonText: 'Aceptar'
+            });
+        }
+
+        btnComenzar.addEventListener('click', comenzarJuego);
+        btnSalirFS.addEventListener('click', salirPantallaCompleta);
+        actualizarIndicadores();
+        mensaje.textContent = MENSAJE_INICIO;
+    </script>
+</body>
+</html>
